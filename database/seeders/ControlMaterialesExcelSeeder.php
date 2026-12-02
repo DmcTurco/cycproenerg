@@ -26,14 +26,15 @@ use Illuminate\Support\Facades\DB;
  *
  * Los movimientos (ingresos, cotizaciones, ejecutados, entregas) no tienen
  * clave natural para ser idempotentes: si ya hay datos, el seeder se
- * detiene. Para recargar: `php artisan migrate:fresh --seed`.
+ * detiene. Para recargar: `php artisan migrate:fresh --seed` y luego
+ * `php artisan db:seed --class=DemoSeeder`.
  */
 class ControlMaterialesExcelSeeder extends Seeder
 {
     public function run(): void
     {
         if (Cotizacion::withTrashed()->exists() || Ingreso::withTrashed()->exists()) {
-            $this->command?->warn('Control de Materiales ya tiene movimientos; no se cargó el Excel. Usa migrate:fresh --seed para recargar.');
+            $this->command?->warn('Control de Materiales ya tiene movimientos; no se cargó el Excel. Usa migrate:fresh --seed y luego db:seed --class=DemoSeeder para recargar.');
 
             return;
         }

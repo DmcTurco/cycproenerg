@@ -60,7 +60,7 @@ Permisos `control_general.ver` / `.editar` / `.parametros` (`config/permisos.php
 - Pendiente: qué columnas del portal mira a diario (hoy: las de la sección 4 + "Más datos").
 
 ## 9. Para que corra en tu entorno
-1. `php artisan migrate:fresh --seed` (se borraron migraciones de Control Interno y se cambió la de `logs`)
+1. `php artisan migrate:fresh --seed` (se borraron migraciones de Control Interno y se cambió la de `logs`). Solo carga la base (roles, usuarios, empresas); si quieres datos de ejemplo (técnicos, asesores, Excel de materiales): `php artisan db:seed --class=DemoSeeder`
 2. `npm run build`
 3. Cargar el Excel del portal del día (CLB y C&C) desde Carga Excel.
 4. `php artisan control-general:importar-excel "...\Control General CLB - C&C.xlsm"` → revisar → repetir con `--confirmar`.

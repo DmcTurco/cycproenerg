@@ -8,7 +8,13 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Solo lo BASE para que el sistema arranque (roles, cuentas del panel y
+     * datos reales de las empresas). No carga datos de ejemplo.
+     *
+     * Para desarrollo/pruebas, con datos de ejemplo (técnicos, asesores y el
+     * Excel de Control de Materiales):
+     *
+     *   php artisan db:seed --class=DemoSeeder
      */
     public function run(): void
     {
@@ -18,16 +24,5 @@ class DatabaseSeeder extends Seeder
         $this->call(RolesPermisosSeeder::class);
         $this->call(RolInternasAlmacenSeeder::class);
         $this->call(EmpleadoInternasSeeder::class);
-        $this->call(PersonaCampoSeeder::class);
-        $this->call(AsesorSeeder::class);
-        // Control de Materiales: datos reales del Excel rev 03
-        // (reemplaza a los antiguos MaterialSeeder y HerramientaSeeder).
-        $this->call(ControlMaterialesExcelSeeder::class);
-        // \App\Models\User::factory(10)->create();
-
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
     }
 }
