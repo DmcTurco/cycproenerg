@@ -157,7 +157,7 @@ class PersonaCampo extends Authenticatable
             ->join('cotizaciones', 'cotizaciones.id', '=', 'cotizacion_detalles.cotizacion_id')
             ->join('materiales', 'materiales.id', '=', 'cotizacion_detalles.material_id')
             ->where('cotizaciones.cuadrilla_id', $this->id)
-            ->where('cotizaciones.es_vale', true)
+            ->where('cotizaciones.es_vale', 1)
             ->whereNull('cotizaciones.deleted_at')
             ->selectRaw('cotizacion_detalles.material_id as material_id, SUM(cotizacion_detalles.cantidad * materiales.factor_metros_por_unidad) as total')
             ->groupBy('cotizacion_detalles.material_id')

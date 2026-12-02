@@ -172,7 +172,8 @@ class ControlGeneralClasificador
         // Por si quedó algo marcado sin mover (la macro hace esto primero).
         self::aplicarMovimientos($cg);
 
-        if ($fechaAprobacion) {
+        // Si la usuaria corrigió la fecha a mano, la carga no la pisa.
+        if ($fechaAprobacion && !$cg->fecha_aprobacion_manual) {
             $cg->fecha_aprobacion = $fechaAprobacion;
         }
 

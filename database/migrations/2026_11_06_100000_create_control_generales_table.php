@@ -32,15 +32,19 @@ return new class extends Migration
             // Dato del portal, recalculado en cada carga: Fecha de suscripción
             // de contrato, o la de entrega de documentos si falta.
             $table->date('fecha_aprobacion')->nullable();
+            // El Excel del portal no trae la fecha real de aprobación (a veces
+            // solo la de entrega de documentos): la usuaria puede corregirla y,
+            // marcada así, la carga del portal no la pisa.
+            $table->unsignedTinyInteger('fecha_aprobacion_manual')->default(0)->comment('0 = No, 1 = Sí');
 
             // Lo que llena la usuaria (columnas amarillas del Excel).
-            $table->tinyInteger('construida')->default(0)->comment('0 = No, 1 = Sí');
+            $table->unsignedTinyInteger('construida')->default(0)->comment('0 = No, 1 = Sí');
             // Quién: se elige de las listas registradas (Asesores y Personal de
             // campo), no se escribe. Cuadrilla, técnico y contratista son la
             // misma tabla `personas_campo` según el rol.
-            $table->foreignId('asesor_id')->nullable()->constrained('asesores')->nullOnDelete();
-            $table->foreignId('cuadrilla_id')->nullable()->constrained('personas_campo')->nullOnDelete();
-            $table->foreignId('contratista_id')->nullable()->constrained('personas_campo')->nullOnDelete();
+            $table->unsignedBigInteger('asesor_id')->nullable()->index();
+            $table->unsignedBigInteger('cuadrilla_id')->nullable()->index();
+            $table->unsignedBigInteger('contratista_id')->nullable()->index();
             $table->text('observacion')->nullable();
             $table->date('fecha_observacion')->nullable();
 
@@ -59,13 +63,13 @@ return new class extends Migration
 
             // Habilitación.
             $table->date('fecha_programacion')->nullable();
-            $table->foreignId('tecnico_id')->nullable()->constrained('personas_campo')->nullOnDelete();
+            $table->unsignedBigInteger('tecnico_id')->nullable()->index();
             // Dato externo: la última vez que el técnico/cuadrilla visitó la cuenta.
             $table->date('fecha_ultima_visita')->nullable();
-            $table->tinyInteger('observado')->default(0)->comment('0 = No, 1 = Sí');
-            $table->tinyInteger('observado_portal')->nullable()
+            $table->unsignedTinyInteger('observado')->default(0)->comment('0 = No, 1 = Sí');
+            $table->unsignedTinyInteger('observado_portal')->nullable()
                 ->comment('Último valor del portal (estado 08.1/10.1), 0 = No, 1 = Sí; misma regla que resultado_tc_portal');
-            $table->tinyInteger('habilitado')->default(0)->comment('0 = No, 1 = Sí');
+            $table->unsignedTinyInteger('habilitado')->default(0)->comment('0 = No, 1 = Sí');
             $table->date('fecha_habilitacion')->nullable();
 
             // Datos de los documentos de habilitación que todavía no vienen de ningún
@@ -85,6 +89,7 @@ return new class extends Migration
             $table->json('ambito_departamentos')->nullable()
                 ->comment('Provincias que entran al control (por defecto LIMA y CALLAO)');
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

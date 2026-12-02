@@ -3,6 +3,7 @@
 namespace Tests\Feature\ControlGeneral;
 
 use App\Models\ControlGeneral;
+use App\Models\ControlGeneralArchivo;
 use App\Models\Employee;
 use App\Models\Empresa;
 use App\Models\EstadoPortal;
@@ -111,6 +112,23 @@ class ControlGeneralDocumentosTest extends TestCase
         $this->actingAs($usuaria, 'employee')->get(route('employee.control-general.documentos.pdf', [$cg, 'inventado']))->assertNotFound();
     }
 
+    public function test_el_numero_de_instalacion_del_portal_sale_solo_y_lo_manual_manda(): void
+    {
+        $cg = $this->habilitacion();
+        $cg->solicitud->update(['numero_instalacion' => '551468943']);
+        $servicio = app(\App\Services\DocumentosHabilitacion::class);
+
+        $this->assertSame('551468943', $servicio->datos($cg->fresh())['n_instalacion'], 'sin nada guardado sale el del portal');
+
+        $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
+        $this->actingAs($usuaria, 'employee')
+            ->putJson(route('employee.control-general.documentos.guardar', $cg), ['n_instalacion' => '884455'])
+            ->assertOk()
+            ->assertJsonPath('datos.n_instalacion', '884455');
+
+        $this->assertSame('884455', $servicio->datos($cg->fresh())['n_instalacion'], 'lo escrito a mano manda sobre el portal');
+    }
+
     public function test_guardar_los_datos_manuales_en_json_y_se_ven_en_el_documento(): void
     {
         $cg = $this->habilitacion();
@@ -191,6 +209,12 @@ class ControlGeneralDocumentosTest extends TestCase
             ->deleteJson(route('employee.control-general.documentos.archivos.eliminar', [$cg, $archivo->id]))
             ->assertOk();
         $this->assertSame(0, $cg->archivos()->count());
+        // Soft delete: el registro queda oculto (recuperable) y el archivo
+        // sigue en el disco; solo se borra al eliminar el registro de verdad.
+        $this->assertSoftDeleted('control_general_archivos', ['id' => $archivo->id]);
+        Storage::disk('local')->assertExists($archivo->ruta);
+
+        ControlGeneralArchivo::withTrashed()->find($archivo->id)->forceDelete();
         Storage::disk('local')->assertMissing($archivo->ruta);
     }
 

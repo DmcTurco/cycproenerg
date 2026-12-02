@@ -74,7 +74,7 @@ class ControlMaterialesResumen
             // RESUMEN!C9: SUMIFS(COTIZACIONES!D, B, "C&C*") — TODAS las
             // cotizaciones a contratistas emitidas alguna vez (cualquier
             // estado), no solo las pendientes.
-            $totalValorizadoContratistas = (float) Cotizacion::where('es_vale', false)->sum('monto_sin_igv');
+            $totalValorizadoContratistas = (float) Cotizacion::where('es_vale', 0)->sum('monto_sin_igv');
 
             // RESUMEN!C10: SUM(EJECUTADO!K) — neto (SALIDA positivo,
             // DEVOLUCION negativo, igual que Ejecutado::total()).
@@ -168,7 +168,7 @@ class ControlMaterialesResumen
             $retirado = (float) CotizacionDetalle::query()
                 ->join('cotizaciones', 'cotizaciones.id', '=', 'cotizacion_detalles.cotizacion_id')
                 ->where('cotizaciones.cuadrilla_id', $cuadrilla->id)
-                ->where('cotizaciones.es_vale', true)
+                ->where('cotizaciones.es_vale', 1)
                 ->where('cotizaciones.fecha', '<=', $hasta)
                 ->whereNull('cotizaciones.deleted_at')
                 ->where('cotizacion_detalles.material_id', $material->id)

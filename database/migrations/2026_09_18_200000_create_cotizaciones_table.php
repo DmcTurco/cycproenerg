@@ -35,10 +35,10 @@ return new class extends Migration
             $table->unique(['serie', 'correlativo']);
             $table->date('fecha');
             $table->unsignedBigInteger('cuadrilla_id');
-            // true = VALE (PERSONAL DIRECTO, a costo, sin IGV, no descuenta
-            // stock al emitir); false = COTIZACION (CONTRATISTA, con IGV,
+            // 1 = VALE (PERSONAL DIRECTO, a costo, sin IGV, no descuenta
+            // stock al emitir); 0 = COTIZACION (CONTRATISTA, con IGV,
             // descuenta stock al emitir).
-            $table->boolean('es_vale');
+            $table->unsignedTinyInteger('es_vale')->comment('0 = Cotización, 1 = Vale');
             $table->decimal('monto_sin_igv', 10, 2)->default(0);
             $table->decimal('igv', 10, 2)->default(0);
             $table->decimal('total_con_igv', 10, 2)->default(0);

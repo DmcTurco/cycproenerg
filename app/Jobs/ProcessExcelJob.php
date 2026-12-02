@@ -509,6 +509,7 @@ class ProcessExcelJob implements ShouldQueue
                 'concesionaria_id' => $concesionaria->id,
                 'numero_suministro' => trim($this->col($row, 'Número de Suministro')) ?: null,
                 'numero_contrato_suministro' => trim($this->col($row, 'Número de Contrato de Suministro')) ?: null,
+                'numero_instalacion' => trim($this->col($row, 'Número de Instalación')) ?: null,
                 // OJO: el nombre de la columna del portal es "Fecha de suscripción
                 // de contrato" (confirmado con una descarga real del portal el
                 // 12/09/2026) — "Fecha de aprobación del
@@ -664,12 +665,13 @@ class ProcessExcelJob implements ShouldQueue
      * El portal marca sus columnas booleanas (Rechazada, Anulada, ...) con el
      * texto literal "Sí"/"No", igual que compara el VBA original
      * (`Trim(CStr(...)) = "Sí"` en PortalAnulada, Modulo_Internas.bas).
+     * Devuelve 1 (Sí) o 0 (No): las columnas se guardan como entero.
      */
-    private function esSi($value): bool
+    private function esSi($value): int
     {
         // mb_strtoupper: strtoupper() no convierte la "í" y "Sí" nunca coincidía.
         $texto = mb_strtoupper(trim((string) $value), 'UTF-8');
 
-        return $texto === 'SÍ' || $texto === 'SI';
+        return ($texto === 'SÍ' || $texto === 'SI') ? 1 : 0;
     }
 }

@@ -200,7 +200,7 @@ class ControlMaterialesExcelSeeder extends Seeder
                 'correlativo' => Cotizacion::siguienteCorrelativo($serie),
                 'fecha' => $f['fecha'],
                 'cuadrilla_id' => $personas[$f['persona']]->id,
-                'es_vale' => $f['es_vale'],
+                'es_vale' => (int) $f['es_vale'],
                 'monto_sin_igv' => $f['monto_sin_igv'],
                 'igv' => $f['igv'],
                 'total_con_igv' => $f['total_con_igv'],

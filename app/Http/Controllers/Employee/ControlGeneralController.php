@@ -23,8 +23,9 @@ class ControlGeneralController extends Controller
 {
     /** Lo que se puede editar en cada etapa (columnas amarillas del Excel). */
     private const EDITABLES = [
-        ControlGeneral::APROBADA => ['construida', 'asesor_id', 'cuadrilla_id', 'accion', 'observacion'],
-        ControlGeneral::TC_CONSTRUIDA => ['resultado_tc', 'observacion', 'fecha_observacion', 'contratista_id', 'asesor_id', 'cuadrilla_id'],
+        // fecha_aprobacion: el portal no siempre trae la real, se puede corregir.
+        ControlGeneral::APROBADA => ['fecha_aprobacion', 'construida', 'asesor_id', 'cuadrilla_id', 'accion', 'observacion'],
+        ControlGeneral::TC_CONSTRUIDA => ['fecha_aprobacion', 'resultado_tc', 'observacion', 'fecha_observacion', 'contratista_id', 'asesor_id', 'cuadrilla_id'],
         ControlGeneral::HABILITACION => ['fecha_programacion', 'tecnico_id', 'observado', 'habilitado', 'asesor_id', 'cuadrilla_id', 'fecha_ultima_visita', 'observacion'],
         ControlGeneral::ANULACION => ['accion', 'estado_tramite', 'observacion'],
         ControlGeneral::HABILITADA => ['habilitado', 'fecha_habilitacion', 'observacion'],
@@ -200,10 +201,13 @@ class ControlGeneralController extends Controller
 
             $controlGeneral->{$campo} = $valor;
             $this->marcarFechaObservacion($controlGeneral, $campo, $valor);
+            $this->marcarFechaAprobacion($controlGeneral, $campo, $valor);
             $controlGeneral->save();
         }
 
         $nueva = ControlGeneralClasificador::aplicarMovimientos($controlGeneral);
+
+        $diasLimite = (int) (ParametroControlGeneral::actual()->dias_limite_aprobacion ?: 20);
 
         return response()->json([
             'ok' => true,
@@ -212,6 +216,9 @@ class ControlGeneralController extends Controller
             'mensaje' => $nueva ? 'Pasó a ' . ControlGeneral::ETAPAS[$nueva] : 'Guardado',
             'situacion' => $controlGeneral->situacion(),
             'fecha_observacion' => $controlGeneral->fecha_observacion?->toDateString(),
+            // Se recalculan al corregir la fecha de aprobación.
+            'dias' => $controlGeneral->diasDesdeAprobacion(),
+            'plazo' => $controlGeneral->controlPlazo($diasLimite, $controlGeneral->solicitud?->estadoPortal?->codigo),
         ]);
     }
 
@@ -298,9 +305,21 @@ class ControlGeneralController extends Controller
             $valor = $this->normalizar($campo, $valor);
             $controlGeneral->{$campo} = $valor;
             $this->marcarFechaObservacion($controlGeneral, $campo, $valor);
+            $this->marcarFechaAprobacion($controlGeneral, $campo, $valor);
         }
 
         $controlGeneral->save();
+    }
+
+    /**
+     * Una fecha de aprobación puesta a mano queda marcada para que la próxima
+     * carga del portal no la pise. Si se borra, vuelve a tomarse del portal.
+     */
+    private function marcarFechaAprobacion(ControlGeneral $controlGeneral, string $campo, $valor): void
+    {
+        if ($campo === 'fecha_aprobacion') {
+            $controlGeneral->fecha_aprobacion_manual = (int) ($valor !== null);
+        }
     }
 
     private function marcarFechaObservacion(ControlGeneral $controlGeneral, string $campo, $valor): void
@@ -314,7 +333,7 @@ class ControlGeneralController extends Controller
     {
         return match ($campo) {
             'construida', 'observado', 'habilitado' => ['nullable', 'integer', 'in:0,1'],
-            'fecha_observacion', 'fecha_programacion', 'fecha_ultima_visita', 'fecha_habilitacion' => ['nullable', 'date'],
+            'fecha_aprobacion', 'fecha_observacion', 'fecha_programacion', 'fecha_ultima_visita', 'fecha_habilitacion' => ['nullable', 'date'],
             'accion' => ['nullable', Rule::in(ControlGeneral::ACCIONES)],
             'estado_tramite' => ['nullable', Rule::in(ControlGeneral::ESTADOS_TRAMITE)],
             'resultado_tc' => ['nullable', Rule::in(ControlGeneral::RESULTADOS_TC)],

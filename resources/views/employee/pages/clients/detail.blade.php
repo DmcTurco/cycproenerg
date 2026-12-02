@@ -1,9 +1,9 @@
 @extends('employee.layouts.user_type.auth')
 
-@php($fullBleed = true)
 {{-- Si se llegó desde otra pantalla (ej. Control General) ese enlace trae ?volver=
      con la dirección de origen; solo se acepta si es de este mismo sitio. --}}
 @php
+    $fullBleed = true;
     $volver = (string) request('volver');
     $backUrl = $volver !== '' && str_starts_with($volver, url('/') . '/')
         ? $volver

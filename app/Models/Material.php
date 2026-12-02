@@ -196,7 +196,7 @@ class Material extends Model
     private function cantidadEnDocumentos(bool $esVale): float
     {
         return (float) $this->cotizacionDetalles()
-            ->whereHas('cotizacion', fn ($query) => $query->where('es_vale', $esVale))
+            ->whereHas('cotizacion', fn ($query) => $query->where('es_vale', (int) $esVale))
             ->sum('cantidad');
     }
 

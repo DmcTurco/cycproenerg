@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Configuración de Control de Materiales — equivalente al bloque
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ParametroControlMaterial extends Model
 {
-    use Auditable;
+    use Auditable, SoftDeletes;
 
     protected string $auditModuloNombre = 'Parámetros Materiales';
 

@@ -65,7 +65,7 @@ class Cotizacion extends Model
 
     protected $casts = [
         'fecha' => 'date',
-        'es_vale' => 'boolean',
+        'es_vale' => 'integer',
         'monto_sin_igv' => 'float',
         'igv' => 'float',
         'total_con_igv' => 'float',
@@ -199,7 +199,7 @@ class Cotizacion extends Model
                             'correlativo' => static::siguienteCorrelativo($serie),
                             'fecha' => $fecha,
                             'cuadrilla_id' => $cuadrilla->id,
-                            'es_vale' => $esVale,
+                            'es_vale' => (int) $esVale,
                             'monto_sin_igv' => $montoSinIgv,
                             'igv' => $igv,
                             'total_con_igv' => $totalConIgv,

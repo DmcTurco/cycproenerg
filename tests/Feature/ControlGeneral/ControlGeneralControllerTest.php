@@ -268,6 +268,62 @@ class ControlGeneralControllerTest extends TestCase
         $this->assertArrayNotHasKey('asesor_id', $log->despues);
     }
 
+    public function test_corregir_la_fecha_de_aprobacion_recalcula_los_dias_y_queda_en_la_auditoria(): void
+    {
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb, ['fecha_aprobacion' => now()->subDays(21)->toDateString()]);
+        $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
+
+        $this->assertSame(ControlGeneral::PLAZO_DESFASE, $cg->controlPlazo(20, '02'));
+
+        // El portal traía 21 días, pero se aprobó 3 días después: son 18.
+        $nueva = now()->subDays(18)->toDateString();
+        $this->actingAs($usuaria, 'employee')
+            ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'fecha_aprobacion', 'valor' => $nueva])
+            ->assertOk()
+            ->assertJson(['dias' => 18, 'plazo' => ControlGeneral::PLAZO_EN_PLAZO]);
+
+        $cg = $cg->fresh();
+        $this->assertSame($nueva, $cg->fecha_aprobacion->toDateString());
+        $this->assertSame(1, $cg->fecha_aprobacion_manual);
+
+        // Queda registrado quién la cambió y de qué a qué.
+        $log = \App\Models\Auditoria::where('auditable_type', $cg->getMorphClass())->where('auditable_id', $cg->id)->where('accion', 'actualizado')->latest('id')->first();
+        $this->assertSame($nueva, \Illuminate\Support\Carbon::parse($log->despues['fecha_aprobacion'])->toDateString());
+    }
+
+    public function test_borrar_la_fecha_corregida_devuelve_el_control_al_portal(): void
+    {
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb, ['fecha_aprobacion' => '2026-11-10', 'fecha_aprobacion_manual' => 1]);
+        $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
+
+        $this->actingAs($usuaria, 'employee')
+            ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'fecha_aprobacion', 'valor' => null])
+            ->assertOk()
+            ->assertJson(['dias' => null, 'plazo' => ControlGeneral::PLAZO_SIN_FECHA]);
+
+        $this->assertNull($cg->fresh()->fecha_aprobacion);
+        $this->assertSame(0, $cg->fresh()->fecha_aprobacion_manual);
+    }
+
+    public function test_la_fecha_de_aprobacion_solo_se_corrige_en_aprobadas_y_construidas(): void
+    {
+        $habilitacion = $this->registro(ControlGeneral::HABILITACION, $this->clb);
+        $construida = $this->registro(ControlGeneral::TC_CONSTRUIDA, $this->clb);
+        $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
+
+        $this->actingAs($usuaria, 'employee')
+            ->patchJson(route('employee.control-general.update', $habilitacion), ['campo' => 'fecha_aprobacion', 'valor' => '2026-11-13'])
+            ->assertStatus(422);
+
+        $this->actingAs($usuaria, 'employee')
+            ->patchJson(route('employee.control-general.update', $construida), ['campo' => 'fecha_aprobacion', 'valor' => '2026-11-13'])
+            ->assertOk();
+
+        $this->actingAs($usuaria, 'employee')
+            ->patchJson(route('employee.control-general.update', $construida), ['campo' => 'fecha_aprobacion', 'valor' => 'no-es-fecha'])
+            ->assertStatus(422);
+    }
+
     public function test_parametros_se_guardan_y_requieren_permiso(): void
     {
         $admin = $this->empleado(['control_general.ver', 'control_general.parametros']);

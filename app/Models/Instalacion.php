@@ -38,8 +38,8 @@ class Instalacion extends Model
         'fecha_finalizacion_instalacion_interna' => 'date',
         'fecha_finalizacion_instalacion_acometida' => 'date',
         'fecha_programacion_habilitacion' => 'date',
-        'rechazada' => 'boolean',
-        'anulada' => 'boolean',
+        'rechazada' => 'integer',
+        'anulada' => 'integer',
     ];
 
     public function solicitud()

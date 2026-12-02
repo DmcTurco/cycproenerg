@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('control_general_archivos', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('control_general_id')->constrained('control_generales')->cascadeOnDelete();
+            $table->unsignedBigInteger('control_general_id')->index();
             $table->string('nombre', 150)->comment('Nombre que se muestra en la lista');
             $table->string('nombre_original', 255);
             $table->string('ruta', 255);
@@ -22,6 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('tamano')->default(0);
             $table->unsignedBigInteger('subido_por')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

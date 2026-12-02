@@ -16,14 +16,14 @@ return new class extends Migration
             $table->unsignedBigInteger('solicitante_id');
             $table->timestamp('fecha_realizacion')->nullable();
             $table->integer('nro_intento')->nullable();
-            $table->boolean('hermeticidad_aprobada')->nullable();
+            $table->unsignedTinyInteger('hermeticidad_aprobada')->nullable()->comment('0 = No, 1 = Sí');
             $table->integer('presion_operacion_hermeticidad_mbar')->nullable();
             $table->integer('presion_inicial_prueba_hermeticidad_mbar')->nullable();
             $table->integer('presion_final_prueba_hermeticidad_mbar')->nullable();
             $table->integer('tiempo_prueba_hermeticidad_min')->nullable();
-            $table->boolean('presion_artefacto_aprobada')->nullable();
+            $table->unsignedTinyInteger('presion_artefacto_aprobada')->nullable()->comment('0 = No, 1 = Sí');
             $table->integer('presion_artefacto_mbar')->nullable();
-            $table->boolean('prueba_monoxido_aprobada')->nullable();
+            $table->unsignedTinyInteger('prueba_monoxido_aprobada')->nullable()->comment('0 = No, 1 = Sí');
             $table->timestamps();
             $table->softDeletes();
         });

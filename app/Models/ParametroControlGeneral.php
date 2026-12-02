@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Parámetros de Control General (una sola fila): días límite desde la
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ParametroControlGeneral extends Model
 {
-    use Auditable;
+    use Auditable, SoftDeletes;
 
     protected string $auditModuloNombre = 'Parámetros Control General';
 

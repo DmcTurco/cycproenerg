@@ -16,6 +16,9 @@ return new class extends Migration
             $table->string('numero_solicitud')->nullable()->index();
             $table->string('numero_suministro')->nullable();
             $table->string('numero_contrato_suministro')->nullable();
+            // "Número de Instalación" del Excel del portal: los documentos de
+            // habilitación (acta, certificado) lo usan como valor por defecto.
+            $table->string('numero_instalacion', 30)->nullable();
             $table->date('fecha_aprobacion_contrato')->nullable();
             $table->date('fecha_registro_portal')->nullable();
             $table->unsignedBigInteger('estado_portal_id')->nullable()->index();

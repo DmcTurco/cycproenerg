@@ -23,6 +23,7 @@ return new class extends Migration
             $table->decimal('precio_unitario', 10, 2);
             $table->decimal('total', 10, 2);
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

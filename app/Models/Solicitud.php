@@ -25,6 +25,7 @@ class Solicitud extends Model
         'numero_solicitud',
         'numero_suministro',
         'numero_contrato_suministro',
+        'numero_instalacion',
         'fecha_aprobacion_contrato',
         'fecha_registro_portal',
         'estado_portal_id',

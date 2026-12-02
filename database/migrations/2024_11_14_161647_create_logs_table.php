@@ -21,8 +21,7 @@ return new class extends Migration
             $table->text('errores')->nullable();
             // Contadores de Control General de esta carga: nuevas por etapa,
             // movidas de etapa, actualizadas y filas omitidas por validación.
-            $table->json('resumen_carga')->nullable()
-                ->comment('Contadores de Control General de esta carga');
+            $table->json('resumen_carga')->nullable()->comment('Contadores de Control General de esta carga');
             $table->enum('estado', ['en_proceso', 'completado', 'error'])->default('en_proceso');
             $table->unsignedBigInteger('employee_id');
             $table->timestamps();

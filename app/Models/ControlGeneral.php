@@ -62,6 +62,7 @@ class ControlGeneral extends Model
         'etapa',
         'fecha_ingreso_etapa',
         'fecha_aprobacion',
+        'fecha_aprobacion_manual',
         'construida',
         'asesor_id',
         'cuadrilla_id',
@@ -86,6 +87,7 @@ class ControlGeneral extends Model
     protected $casts = [
         'fecha_ingreso_etapa' => 'date',
         'fecha_aprobacion' => 'date',
+        'fecha_aprobacion_manual' => 'integer',
         'fecha_observacion' => 'date',
         'fecha_marca' => 'date',
         'fecha_programacion' => 'date',
@@ -136,7 +138,13 @@ class ControlGeneral extends Model
      */
     public function auditFiltrar(array $atributos): array
     {
-        $atributos = $this->auditFiltrarBase($atributos);
+        // La fecha de aprobación solo se excluye cuando la pone la carga del
+        // portal. Si está corregida a mano, el cambio sí es de alguien.
+        $fechaAprobacion = $this->fecha_aprobacion_manual && array_key_exists('fecha_aprobacion', $atributos)
+            ? ['fecha_aprobacion' => $atributos['fecha_aprobacion']]
+            : [];
+
+        $atributos = $this->auditFiltrarBase($atributos) + $fechaAprobacion;
 
         $roles = ['asesor_id' => Asesor::class, 'cuadrilla_id' => PersonaCampo::class, 'tecnico_id' => PersonaCampo::class, 'contratista_id' => PersonaCampo::class];
         foreach ($roles as $columna => $clase) {

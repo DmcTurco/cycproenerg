@@ -43,6 +43,7 @@ return new class extends Migration
             $table->decimal('diferencia', 12, 2);
             $table->string('observacion_ubicacion')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

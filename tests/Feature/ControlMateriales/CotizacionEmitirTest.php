@@ -49,7 +49,7 @@ class CotizacionEmitirTest extends TestCase
 
         $cotizacion = Cotizacion::emitir($cuadrilla, [['material_id' => $material->id, 'cantidad' => 2.0]], '2026-09-10');
 
-        $this->assertFalse($cotizacion->es_vale);
+        $this->assertSame(0, $cotizacion->es_vale);
         $this->assertSame(Cotizacion::ESTADO_PENDIENTE, $cotizacion->estado);
         $this->assertSame(220.0, $cotizacion->monto_sin_igv); // 2 x 110
         $this->assertSame(39.6, $cotizacion->igv); // 220 x 0.18
@@ -65,7 +65,7 @@ class CotizacionEmitirTest extends TestCase
 
         $vale = Cotizacion::emitir($cuadrilla, [['material_id' => $material->id, 'cantidad' => 2.0]], '2026-07-16');
 
-        $this->assertTrue($vale->es_vale);
+        $this->assertSame(1, $vale->es_vale);
         $this->assertSame(Cotizacion::ESTADO_VALE, $vale->estado);
         $this->assertSame(200.0, $vale->monto_sin_igv); // 2 x 100 (precio vigente, sin margen)
         $this->assertSame(0.0, $vale->igv);

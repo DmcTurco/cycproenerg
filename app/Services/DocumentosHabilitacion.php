@@ -118,7 +118,8 @@ class DocumentosHabilitacion
             'fecha' => $guardado['fecha'] ?? null,
             'lugar' => $guardado['lugar'] ?? null,
             'n_certificado' => $guardado['n_certificado'] ?? null,
-            'n_instalacion' => $guardado['n_instalacion'] ?? null,
+            // Lo escrito a mano manda; si no hay, el "Número de Instalación" del portal.
+            'n_instalacion' => $guardado['n_instalacion'] ?? $cg->solicitud?->numero_instalacion,
             'material' => $guardado['material'] ?? 'PEALPE',
             'tipo' => $guardado['tipo'] ?? 'A',
             'potencia_nominal' => $guardado['potencia_nominal'] ?? null,

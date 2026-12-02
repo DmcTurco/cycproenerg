@@ -13,6 +13,10 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('cgFila', (cfg) => ({
         f: { ...cfg.valores },
         situacion: cfg.situacion,
+        // Días desde la aprobación y control de plazo (1. Aprobadas): se
+        // recalculan en el servidor cuando se corrige la fecha de aprobación.
+        dias: cfg.dias ?? null,
+        plazo: cfg.plazo ?? '',
         estado: '',
         movida: false,
 
@@ -145,6 +149,8 @@ document.addEventListener('alpine:init', () => {
 
                 this.situacion = data.situacion ?? this.situacion;
                 if (data.fecha_observacion !== undefined) this.f.fecha_observacion = data.fecha_observacion;
+                if (data.dias !== undefined) this.dias = data.dias;
+                if (data.plazo) this.plazo = data.plazo;
 
                 if (data.movida) {
                     aviso(data.mensaje);
@@ -169,6 +175,15 @@ document.addEventListener('alpine:init', () => {
             if (!iso) return '—';
             const [a, m, d] = iso.split('-');
             return `${d}/${m}/${a}`;
+        },
+
+        colorPlazo(p) {
+            return {
+                'En plazo': 'bg-green-100 text-green-700',
+                'EN DESFASE': 'bg-red-100 text-red-700',
+                'Sin fecha': 'bg-gray-100 text-gray-600',
+                'Avanzó en portal': 'bg-amber-100 text-amber-700',
+            }[p] || 'bg-gray-100 text-gray-600';
         },
 
         colorSituacion(s) {

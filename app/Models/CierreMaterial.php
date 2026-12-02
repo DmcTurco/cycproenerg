@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * CM-11: un cierre de mes de Control de Materiales (equivalente a la
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CierreMaterial extends Model
 {
-    use Auditable;
+    use Auditable, SoftDeletes;
 
     protected string $auditModuloNombre = 'Cierre de mes';
 

@@ -28,13 +28,9 @@ return new class extends Migration
             // archivaría la gran mayoría de las solicitudes del sistema.
             // Falta decidir con Turco qué significa "eliminar" en este
             // sistema antes de escribir esa regla (ver docs/modulos/control-interno.md, CI-6).
-            $table->boolean('rechazada')->default(false)
-                ->comment('Columna "Rechazada" del portal (Sí/No)');
-            $table->boolean('anulada')->default(false)
-                ->comment('Columna "Anulada" del portal (Sí/No) — ~73% "Sí" en una descarga real revisada el 12/09/2026');
-            $table->text('motivo_anulacion')->nullable()
-                ->comment('Columna "Motivo de anulación" del portal');
-
+            $table->unsignedTinyInteger('rechazada')->default(0)->comment('Columna "Rechazada" del portal: 0 = No, 1 = Sí');
+            $table->unsignedTinyInteger('anulada')->default(0)->comment('Columna "Anulada" del portal: 0 = No, 1 = Sí — ~73% "Sí" en una descarga real revisada el 12/09/2026');
+            $table->text('motivo_anulacion')->nullable()->comment('Columna "Motivo de anulación" del portal');
             $table->date('fecha_programacion_habilitacion')->nullable();
             $table->unsignedBigInteger('solicitud_id')->nullable()->index();
             $table->timestamps();

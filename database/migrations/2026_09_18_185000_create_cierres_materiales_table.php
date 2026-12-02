@@ -48,6 +48,7 @@ return new class extends Migration
             // mes que cierra aunque después se archiven sus movimientos.
             $table->json('resumen');
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

@@ -323,7 +323,10 @@
                                     'url' => route('employee.control-general.update', $cg),
                                     'etapa' => $cg->etapa,
                                     'situacion' => $cg->situacion(),
+                                    'dias' => $cg->diasDesdeAprobacion(),
+                                    'plazo' => $plazo,
                                     'valores' => [
+                                        'fecha_aprobacion' => $cg->fecha_aprobacion?->toDateString(),
                                         'construida' => $cg->construida ? '1' : '0',
                                         'asesor_id' => $cg->asesor_id,
                                         'asesor' => $cg->asesor?->nombre,
@@ -369,9 +372,11 @@
 
                                 @switch($etapa)
                                     @case(ControlGeneral::APROBADA)
-                                        <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->fecha_aprobacion?->format('d/m/Y') ?? '—' }}</td>
-                                        <td class="whitespace-nowrap px-2 py-1.5 text-right font-medium {{ $plazo === ControlGeneral::PLAZO_DESFASE ? 'text-red-600' : 'text-gray-700' }}">{{ $cg->diasDesdeAprobacion() ?? '—' }}</td>
-                                        <td class="whitespace-nowrap px-2 py-1.5"><span class="badge {{ $coloresPlazo[$plazo] }}">{{ $plazo }}</span></td>
+                                        @include('employee.pages.control-general.partials.celda-fecha', ['campo' => 'fecha_aprobacion'])
+                                        {{-- El color va solo en :class (no también fijo) para que al corregir la fecha no se mezclen. --}}
+                                        <td class="whitespace-nowrap px-2 py-1.5 text-right font-medium"
+                                            :class="plazo === @js(ControlGeneral::PLAZO_DESFASE) ? 'text-red-600' : 'text-gray-700'" x-text="dias ?? '—'">{{ $cg->diasDesdeAprobacion() ?? '—' }}</td>
+                                        <td class="whitespace-nowrap px-2 py-1.5"><span class="badge" :class="colorPlazo(plazo)" x-text="plazo">{{ $plazo }}</span></td>
                                         @include('employee.pages.control-general.partials.celda-si-no', ['campo' => 'construida', 'confirmarEn' => ['1'], 'confirmar' => 'La solicitud pasará a 2. TC Construidas.'])
                                         @include('employee.pages.control-general.partials.celda-dato-modal', ['campo' => 'asesor'])
                                         @include('employee.pages.control-general.partials.celda-dato-modal', ['campo' => 'cuadrilla'])
@@ -379,7 +384,7 @@
                                         @break
 
                                     @case(ControlGeneral::TC_CONSTRUIDA)
-                                        <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->fecha_aprobacion?->format('d/m/Y') ?? '—' }}</td>
+                                        @include('employee.pages.control-general.partials.celda-fecha', ['campo' => 'fecha_aprobacion'])
                                         @include('employee.pages.control-general.partials.celda-select', ['campo' => 'resultado_tc', 'opciones' => ControlGeneral::RESULTADOS_TC, 'vacio' => '—', 'confirmarEn' => ['Concluida'], 'confirmar' => 'Con TC Concluida la solicitud pasa a 3. Habilitación.'])
                                         <td class="whitespace-nowrap px-2 py-1.5 text-gray-600" x-text="formatoFecha(f.fecha_observacion)">{{ $cg->fecha_observacion?->format('d/m/Y') ?? '—' }}</td>
                                         @include('employee.pages.control-general.partials.celda-persona-modal', ['campo' => 'contratista_id'])

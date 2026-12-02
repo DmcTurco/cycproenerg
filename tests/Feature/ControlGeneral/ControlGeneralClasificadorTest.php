@@ -62,6 +62,24 @@ class ControlGeneralClasificadorTest extends TestCase
         $this->assertSame('2026-09-15', $this->cg($s)->fecha_aprobacion->toDateString());
     }
 
+    public function test_una_nueva_carga_del_portal_no_pisa_la_fecha_corregida_a_mano(): void
+    {
+        $s = $this->solicitud();
+        ControlGeneralClasificador::aplicarPortal($s, $this->portal(['fecha_suscripcion' => null, 'fecha_entrega_documentos' => '2026-11-10']));
+
+        // La usuaria la corrige: el portal solo traía la de entrega de documentos.
+        $cg = $this->cg($s);
+        $cg->update(['fecha_aprobacion' => '2026-11-13', 'fecha_aprobacion_manual' => 1]);
+
+        ControlGeneralClasificador::aplicarPortal($s, $this->portal(['fecha_suscripcion' => null, 'fecha_entrega_documentos' => '2026-11-10']));
+        $this->assertSame('2026-11-13', $this->cg($s)->fecha_aprobacion->toDateString(), 'la carga respeta la fecha puesta a mano');
+
+        // Sin la marca (por ejemplo, si la borró), el portal vuelve a mandar.
+        $this->cg($s)->update(['fecha_aprobacion_manual' => 0]);
+        ControlGeneralClasificador::aplicarPortal($s, $this->portal(['fecha_suscripcion' => '2026-11-12']));
+        $this->assertSame('2026-11-12', $this->cg($s)->fecha_aprobacion->toDateString());
+    }
+
     public function test_fuera_de_lima_y_callao_no_entra(): void
     {
         $s = $this->solicitud();
@@ -73,11 +91,11 @@ class ControlGeneralClasificadorTest extends TestCase
     public function test_anuladas_o_rechazadas_en_el_portal_no_entran_ni_se_actualizan(): void
     {
         $s = $this->solicitud();
-        $this->assertNull(ControlGeneralClasificador::aplicarPortal($s, $this->portal(['anulada' => true])));
-        $this->assertNull(ControlGeneralClasificador::aplicarPortal($s, $this->portal(['rechazada' => true])));
+        $this->assertNull(ControlGeneralClasificador::aplicarPortal($s, $this->portal(['anulada' => 1])));
+        $this->assertNull(ControlGeneralClasificador::aplicarPortal($s, $this->portal(['rechazada' => 1])));
 
         ControlGeneralClasificador::aplicarPortal($s, $this->portal());
-        $this->assertNull(ControlGeneralClasificador::aplicarPortal($s, $this->portal(['estado' => '06', 'anulada' => true])));
+        $this->assertNull(ControlGeneralClasificador::aplicarPortal($s, $this->portal(['estado' => '06', 'anulada' => 1])));
         $this->assertSame(ControlGeneral::APROBADA, $this->cg($s)->etapa);
     }
 

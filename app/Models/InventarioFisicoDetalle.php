@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * CM-10: una fila de un InventarioFisico — un material o una herramienta
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class InventarioFisicoDetalle extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'inventario_fisico_detalles';
 
     public const TIPO_MATERIAL = 'MATERIAL';
