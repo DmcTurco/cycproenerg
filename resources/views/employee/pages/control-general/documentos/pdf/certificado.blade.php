@@ -1,6 +1,8 @@
 @php
     $fecha = $datos['fecha'] ? \Carbon\Carbon::parse($datos['fecha'])->format('d / m / Y') : '........ / ........ / ........';
     $filas = max((int) config('documentos_habilitacion.filas_items'), count($datos['items']));
+    // La columna Artefacto la piden en comercio; en residencial sale solo si se escribió alguno.
+    $conArtefacto = $esComercial || collect($datos['items'])->contains(fn ($it) => filled($it['artefacto'] ?? null));
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -62,14 +64,20 @@
 <table class="tabla">
     <tr class="c b">
         <td style="width: 9%;">Item</td>
-        <td style="width: 41%;">Inst. (I) o Proy (P)</td>
-        <td style="width: 25%;">Tipo (A) (B) (C)</td>
+        @if ($conArtefacto)
+            <td style="width: 31%;">Artefacto</td>
+        @endif
+        <td style="width: {{ $conArtefacto ? 24 : 41 }}%;">Inst. (I) o Proy (P)</td>
+        <td style="width: {{ $conArtefacto ? 18 : 25 }}%;">Tipo (A) (B) (C)</td>
         <td>Potencia (kW)</td>
     </tr>
     @for ($i = 0; $i < $filas; $i++)
         @php $f = $datos['items'][$i] ?? []; @endphp
-        <tr class="c" style="height: 17px;">
+        <tr class="c fila">
             <td>{{ !empty($f) ? $i + 1 : '' }}</td>
+            @if ($conArtefacto)
+                <td>{{ $f['artefacto'] ?? '' }}</td>
+            @endif
             <td>{{ $f['inst'] ?? '' }}</td>
             <td>{{ $f['tipo'] ?? '' }}</td>
             <td>{{ $f['potencia'] ?? '' }}</td>

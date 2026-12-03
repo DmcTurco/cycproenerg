@@ -207,16 +207,22 @@
                                 class="text-xs font-medium text-brand-600 hover:text-brand-700">+ Agregar</button>
                         </div>
                         <template x-for="(it, i) in datos.items" :key="i">
-                            <div class="mb-2 grid grid-cols-[1.6fr_0.7fr_1fr_auto] items-center gap-1.5">
-                                <select x-model="it.inst" :disabled="!puedeEditar" class="form-input w-full px-1.5 text-xs">
-                                    <option value="">—</option>
-                                    <template x-for="t in tiposInstalacion" :key="t"><option :value="t" x-text="t"></option></template>
-                                </select>
-                                <select x-model="it.tipo" :disabled="!puedeEditar" class="form-input w-full px-1.5 text-xs">
-                                    <template x-for="t in tipos" :key="t"><option :value="t" x-text="t"></option></template>
-                                </select>
-                                <input type="text" x-model="it.potencia" :disabled="!puedeEditar" placeholder="kW" class="form-input w-full px-1.5 text-xs" />
-                                <button type="button" x-show="puedeEditar" @click="datos.items.splice(i, 1)" class="text-gray-400 hover:text-red-600" title="Quitar">✕</button>
+                            <div class="mb-2 rounded-md border border-gray-200 p-2">
+                                <div class="mb-1.5 flex items-center justify-between">
+                                    <span class="text-xs font-medium text-gray-500" x-text="'Gasodoméstico ' + (i + 1)"></span>
+                                    <button type="button" x-show="puedeEditar" @click="datos.items.splice(i, 1)" class="text-gray-400 hover:text-red-600" title="Quitar">✕</button>
+                                </div>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <input type="text" x-model="it.artefacto" :disabled="!puedeEditar" placeholder="Artefacto (ej. Cocina)" maxlength="60" class="form-input col-span-2 w-full px-1.5 text-xs" />
+                                    <select x-model="it.inst" :disabled="!puedeEditar" class="form-input col-span-2 w-full px-1.5 text-xs">
+                                        <option value="">—</option>
+                                        <template x-for="t in tiposInstalacion" :key="t"><option :value="t" x-text="t"></option></template>
+                                    </select>
+                                    <select x-model="it.tipo" :disabled="!puedeEditar" class="form-input w-full px-1.5 text-xs">
+                                        <template x-for="t in tipos" :key="t"><option :value="t" x-text="t"></option></template>
+                                    </select>
+                                    <input type="text" x-model="it.potencia" :disabled="!puedeEditar" placeholder="kW" class="form-input w-full px-1.5 text-xs" />
+                                </div>
                             </div>
                         </template>
                         <p x-show="!datos.items.length" class="text-xs text-gray-400">Sin gasodomésticos.</p>
@@ -365,7 +371,7 @@
                     }
                 },
 
-                agregarItem() { this.datos.items.push({ inst: '', tipo: 'A', potencia: '' }); },
+                agregarItem() { this.datos.items.push({ artefacto: '', inst: '', tipo: 'A', potencia: '' }); },
                 agregarPunto() {
                     this.datos.puntos.push({ artefacto: '', estado: '', potencia: '', ambiente: '', volumen: '', confinado: '', rejilla_sup: '', rejilla_inf: '' });
                 },

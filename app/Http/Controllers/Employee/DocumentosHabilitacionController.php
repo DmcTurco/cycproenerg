@@ -166,6 +166,7 @@ class DocumentosHabilitacionController extends Controller
             'tipo' => ['nullable', Rule::in($cfg['tipos'])],
             'potencia_nominal' => 'nullable|string|max:20',
             'items' => 'nullable|array|max:' . $cfg['filas_items'],
+            'items.*.artefacto' => 'nullable|string|max:60',
             'items.*.inst' => ['nullable', Rule::in($cfg['tipos_instalacion'])],
             'items.*.tipo' => ['nullable', Rule::in($cfg['tipos'])],
             'items.*.potencia' => 'nullable|string|max:20',

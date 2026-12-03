@@ -21,9 +21,11 @@
     .val { font-weight: bold; }
     .sin-borde td { border: none; }
     .gap { height: 4px; border: none; }
-    .alto td { height: 17px; }
+    .alto td { height: 15px; }
     .box { width: 14px; text-align: center; font-weight: bold; font-size: 9px; }
-    .firma { height: 62px; }
+    /* La altura va en las celdas: dompdf la ignora si se pone en la fila. */
+    .firma td { height: 100px; vertical-align: bottom; }
+    .firmas { page-break-inside: avoid; }
 </style>
 </head>
 <body>
@@ -238,7 +240,7 @@
 <div class="gap"></div>
 
 {{-- Firmas --}}
-<table>
+<table class="firmas">
     <tr class="c b">
         <td style="width: 50%;">REPRESENTANTE DEL CONCESIONARIO</td>
         <td>SOLICITANTE</td>

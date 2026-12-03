@@ -129,6 +129,48 @@ class ControlGeneralDocumentosTest extends TestCase
         $this->assertSame('884455', $servicio->datos($cg->fresh())['n_instalacion'], 'lo escrito a mano manda sobre el portal');
     }
 
+    public function test_el_acta_residencial_llena_sola_un_renglon_por_punto(): void
+    {
+        $cg = $this->habilitacion();
+        $servicio = app(\App\Services\DocumentosHabilitacion::class);
+
+        $puntos = $servicio->datos($cg->fresh())['puntos'];
+        $this->assertCount(2, $puntos);
+        $this->assertSame(['Conectado', '11'], [$puntos[1]['estado'], $puntos[1]['potencia']]);
+
+        // Una lista vacía guardada (el formulario la manda al guardar otra cosa) no lo apaga.
+        $cg->update(['datos_documentos' => ['puntos' => []]]);
+        $this->assertCount(2, $servicio->datos($cg->fresh())['puntos']);
+
+        // Lo escrito a mano manda.
+        $cg->update(['datos_documentos' => ['puntos' => [['estado' => 'Pendiente']]]]);
+        $this->assertSame([['estado' => 'Pendiente']], $servicio->datos($cg->fresh())['puntos']);
+    }
+
+    public function test_el_acta_de_comercio_no_llena_los_puntos(): void
+    {
+        $cg = $this->habilitacion('Comercio');
+
+        $this->assertSame([], app(\App\Services\DocumentosHabilitacion::class)->datos($cg->fresh())['puntos']);
+    }
+
+    public function test_el_certificado_muestra_el_artefacto_en_comercio_o_si_se_escribio(): void
+    {
+        $cg = $this->habilitacion();
+        $servicio = app(\App\Services\DocumentosHabilitacion::class);
+        $html = fn () => view('employee.pages.control-general.documentos.pdf.certificado', $servicio->contexto($cg->fresh()))->render();
+
+        $this->assertStringNotContainsString('>Artefacto<', $html(), 'residencial sin artefactos: formato de siempre');
+
+        $cg->update(['datos_documentos' => ['items' => [['artefacto' => 'TERMA', 'inst' => 'EMPOTRADO']]]]);
+        $this->assertStringContainsString('>Artefacto<', $html());
+        $this->assertStringContainsString('TERMA', $html());
+
+        $cg->update(['datos_documentos' => null]);
+        $cg->solicitud->proyecto->update(['categoria_proyecto' => 'Comercio']);
+        $this->assertStringContainsString('>Artefacto<', $html(), 'comercio siempre lo pide');
+    }
+
     public function test_guardar_los_datos_manuales_en_json_y_se_ven_en_el_documento(): void
     {
         $cg = $this->habilitacion();
@@ -138,7 +180,7 @@ class ControlGeneralDocumentosTest extends TestCase
             ->putJson(route('employee.control-general.documentos.guardar', $cg), [
                 'n_instalacion' => '884455',
                 'material' => 'COBRE',
-                'items' => [['inst' => 'EMPOTRADO', 'tipo' => 'A', 'potencia' => '11KW'], ['inst' => '', 'tipo' => '', 'potencia' => '']],
+                'items' => [['artefacto' => 'TERMA', 'inst' => 'EMPOTRADO', 'tipo' => 'A', 'potencia' => '11KW'], ['artefacto' => '', 'inst' => '', 'tipo' => '', 'potencia' => '']],
                 'puntos' => [['artefacto' => 'COCINA', 'estado' => 'Conectado', 'confinado' => 'NO']],
                 'anexos' => ['residencial_b1'],
             ])
@@ -148,6 +190,7 @@ class ControlGeneralDocumentosTest extends TestCase
         $json = $cg->fresh()->datos_documentos;
         $this->assertSame('COBRE', $json['material']);
         $this->assertCount(1, $json['items'], 'la fila vacía no se guarda');
+        $this->assertSame('TERMA', $json['items'][0]['artefacto']);
         $this->assertSame(['residencial_b1'], $json['anexos']);
 
         // Una segunda guardada mezcla, no borra lo anterior.

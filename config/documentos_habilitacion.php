@@ -60,4 +60,8 @@ return [
     // Filas de las tablas (como los formatos).
     'filas_puntos' => 5,
     'filas_items' => 5,
+
+    // Acta: en residencial (incluye multifamiliar) sale un renglón así por cada
+    // punto a conectar. En comercio se escribe a mano cada artefacto.
+    'punto_residencial' => ['estado' => 'Conectado', 'potencia' => '11'],
 ];

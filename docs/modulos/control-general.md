@@ -86,6 +86,8 @@ Se descarga un documento solo o todos en un ZIP (el anexo solo si se eligió alg
 
 **De dónde sale cada dato**
 - Cliente, ubicación, puntos, tipo de instalación y fecha de ingreso: de la solicitud. "Uso de la instalación" marca Comercial si la categoría del proyecto es Comercio.
+- Puntos de consumo del acta: en residencial y multifamiliar sale solo un renglón "Conectado" / "11" kW por cada punto a conectar de la solicitud (`punto_residencial` en la configuración). En comercio no se llena: se escribe a mano cada artefacto. Lo guardado a mano tiene prioridad.
+- Gasodomésticos del certificado: cada uno puede llevar su artefacto. En comercio la columna "Artefacto" sale siempre; en residencial solo si se escribió alguno.
 - Instalador: el técnico elegido en la fila. Su DNI, N° de registro, categoría, dirección y distrito se cargan en Personal de campo.
 - Empresa instaladora (razón social, RUC, registro, categoría, dirección, teléfono, correo, póliza, logo, firma y sello): de la tabla `empresas`, que se edita en el menú **Administración → Empresas** (permiso `empresas`). Los datos iniciales de C&C y CLB los pone `EmpresaSeeder`.
 - Lo que falta en el sistema se avisa arriba del formulario.

@@ -16,4 +16,6 @@
     .tabla td, .tabla th { border: 1px solid #000; padding: 2px 5px; font-size: 8.5px; vertical-align: middle; }
     .tabla .sec { background: #e8e8e8; font-weight: bold; }
     .tabla .lbl { white-space: nowrap; }
+    /* La altura va en las celdas (dompdf la ignora en la fila): así las filas vacías no se aplastan. */
+    .tabla .fila td { height: 15px; }
 </style>

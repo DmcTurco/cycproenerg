@@ -68,7 +68,7 @@ class DocumentosHabilitacion
             'instalador' => $cg->tecnico,
             'empresaModelo' => $empresaModelo,
             'empresa' => $this->empresa($empresaModelo),
-            'esComercial' => $s->proyecto?->categoria_proyecto === 'Comercio',
+            'esComercial' => $this->esComercial($cg),
             'aLaVista' => str_contains($tipoInstalacion, 'vista'),
             'empotrada' => str_contains($tipoInstalacion, 'empotrad'),
             'puntos' => $puntos,
@@ -101,7 +101,6 @@ class DocumentosHabilitacion
     public function datos(ControlGeneral $cg, ?int $puntos = null, string $tipoInstalacion = ''): array
     {
         $guardado = (array) $cg->datos_documentos;
-        $filasPuntos = (int) config('documentos_habilitacion.filas_puntos');
         $filasItems = (int) config('documentos_habilitacion.filas_items');
 
         if ($puntos === null) {
@@ -112,7 +111,7 @@ class DocumentosHabilitacion
 
         $instDefecto = str_contains($tipoInstalacion, 'empotrad') ? 'EMPOTRADO' : (str_contains($tipoInstalacion, 'vista') ? 'A LA VISTA' : '');
         $items = $guardado['items'] ?? collect(range(1, min(max($puntos, 0), $filasItems)))
-            ->map(fn () => ['inst' => $instDefecto, 'tipo' => 'A', 'potencia' => ''])->all();
+            ->map(fn () => ['artefacto' => '', 'inst' => $instDefecto, 'tipo' => 'A', 'potencia' => ''])->all();
 
         return [
             'fecha' => $guardado['fecha'] ?? null,
@@ -124,9 +123,35 @@ class DocumentosHabilitacion
             'tipo' => $guardado['tipo'] ?? 'A',
             'potencia_nominal' => $guardado['potencia_nominal'] ?? null,
             'items' => array_values($items),
-            'puntos' => array_values($guardado['puntos'] ?? []),
+            // El formulario guarda la lista aunque esté vacía: vacía también toma el valor por defecto.
+            'puntos' => array_values(($guardado['puntos'] ?? []) ?: $this->puntosPorDefecto($cg, $puntos)),
             'anexos' => array_values($guardado['anexos'] ?? []),
         ];
+    }
+
+    /**
+     * Renglones del acta cuando no se llenaron a mano: en residencial, uno por
+     * punto a conectar; en comercio ninguno, porque cada artefacto es distinto.
+     */
+    private function puntosPorDefecto(ControlGeneral $cg, int $puntos): array
+    {
+        if ($this->esComercial($cg)) {
+            return [];
+        }
+
+        $fila = array_merge(
+            array_fill_keys(['artefacto', 'estado', 'potencia', 'ambiente', 'volumen', 'confinado', 'rejilla_sup', 'rejilla_inf'], ''),
+            config('documentos_habilitacion.punto_residencial'),
+        );
+
+        return array_fill(0, min(max($puntos, 0), (int) config('documentos_habilitacion.filas_puntos')), $fila);
+    }
+
+    private function esComercial(ControlGeneral $cg): bool
+    {
+        $cg->loadMissing('solicitud.proyecto');
+
+        return $cg->solicitud?->proyecto?->categoria_proyecto === 'Comercio';
     }
 
     /**
