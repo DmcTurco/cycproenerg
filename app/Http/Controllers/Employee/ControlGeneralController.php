@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Employee;
 
 use App\Http\Controllers\Controller;
-use App\Models\Asesor;
 use App\Models\ControlGeneral;
 use App\Models\Logs;
 use App\Models\ParametroControlGeneral;
@@ -24,9 +23,9 @@ class ControlGeneralController extends Controller
     /** Lo que se puede editar en cada etapa (columnas amarillas del Excel). */
     private const EDITABLES = [
         // fecha_aprobacion: el portal no siempre trae la real, se puede corregir.
-        ControlGeneral::APROBADA => ['fecha_aprobacion', 'construida', 'asesor_id', 'cuadrilla_id', 'accion', 'observacion'],
-        ControlGeneral::TC_CONSTRUIDA => ['fecha_aprobacion', 'resultado_tc', 'observacion', 'fecha_observacion', 'contratista_id', 'asesor_id', 'cuadrilla_id'],
-        ControlGeneral::HABILITACION => ['fecha_programacion', 'tecnico_id', 'observado', 'habilitado', 'asesor_id', 'cuadrilla_id', 'fecha_ultima_visita', 'observacion'],
+        ControlGeneral::APROBADA => ['fecha_aprobacion', 'construida', 'accion', 'observacion'],
+        ControlGeneral::TC_CONSTRUIDA => ['fecha_aprobacion', 'resultado_tc', 'observacion', 'fecha_observacion', 'contratista_id'],
+        ControlGeneral::HABILITACION => ['fecha_programacion', 'tecnico_id', 'observado', 'habilitado', 'fecha_ultima_visita', 'observacion'],
         ControlGeneral::ANULACION => ['accion', 'estado_tramite', 'observacion'],
         ControlGeneral::HABILITADA => ['habilitado', 'fecha_habilitacion', 'observacion'],
     ];
@@ -65,7 +64,7 @@ class ControlGeneralController extends Controller
 
         $registros = (clone $enEtapa)
             ->when($filtro, fn ($q) => $this->aplicarFiltro($q, $etapa, $filtro, $diasLimite))
-            ->with(['solicitud.empresa', 'solicitud.solicitante', 'solicitud.ubicacion', 'solicitud.proyecto', 'solicitud.instalacion', 'solicitud.estadoPortal', 'asesor', 'cuadrilla', 'tecnico', 'contratista'])
+            ->with(['solicitud.empresa', 'solicitud.solicitante', 'solicitud.ubicacion', 'solicitud.proyecto', 'solicitud.instalacion', 'solicitud.estadoPortal', 'solicitud.tecnico', 'solicitud.asesor', 'asesor', 'cuadrilla', 'tecnico', 'contratista'])
             ->tap(fn ($q) => $this->ordenar($q, $etapa))
             ->paginate(20)
             ->appends($request->query());
@@ -187,6 +186,16 @@ class ControlGeneralController extends Controller
     public function update(Request $request, ControlGeneral $controlGeneral)
     {
         $editables = self::EDITABLES[$controlGeneral->etapa] ?? [];
+
+        // Cuadrilla y asesor son asignaciones: solo se cambian desde Técnicos
+        // y Asesores.
+        $pedidos = array_merge([$request->input('campo')], array_keys((array) $request->input('campos')));
+        if (in_array('cuadrilla_id', $pedidos, true)) {
+            abort(422, $controlGeneral->motivoCuadrillaBloqueada());
+        }
+        if (in_array('asesor_id', $pedidos, true)) {
+            abort(422, $controlGeneral->motivoAsesorBloqueado());
+        }
 
         if ($request->has('campos')) {
             $this->actualizarVarios($request, $controlGeneral, $editables);
@@ -338,8 +347,7 @@ class ControlGeneralController extends Controller
             'estado_tramite' => ['nullable', Rule::in(ControlGeneral::ESTADOS_TRAMITE)],
             'resultado_tc' => ['nullable', Rule::in(ControlGeneral::RESULTADOS_TC)],
             'observacion' => ['nullable', 'string', 'max:2000'],
-            'asesor_id' => ['nullable', 'integer', Rule::exists('asesores', 'id')->whereNull('deleted_at')],
-            'cuadrilla_id', 'tecnico_id' => ['nullable', 'integer', Rule::exists('personas_campo', 'id')->whereNull('deleted_at')],
+            'tecnico_id' => ['nullable', 'integer', Rule::exists('personas_campo', 'id')->whereNull('deleted_at')->where('estado', PersonaCampo::ESTADO_ACTIVO)],
             'contratista_id' => ['nullable', 'integer', Rule::exists('personas_campo', 'id')->whereNull('deleted_at')->where('tipo', PersonaCampo::TIPO_CONTRATISTA)],
             default => ['nullable', 'string', 'max:255'],
         };
@@ -439,10 +447,9 @@ class ControlGeneralController extends Controller
     }
 
     /**
-     * Listas para elegir (no se escribe): asesores y personal de campo
-     * activos, como [{id, nombre, tipo}]. `tipo` solo lo tiene el personal de
-     * campo (Personal directo / Contratista). Contratista solo ofrece a los
-     * de tipo CONTRATISTA; cuadrilla y técnico, a todo el personal de campo.
+     * Listas para elegir (no se escribe): personal de campo activo, como
+     * [{id, nombre, tipo}] (Personal directo / Contratista). Contratista solo
+     * ofrece a los de tipo CONTRATISTA; técnico, a todo el personal de campo.
      */
     private function opciones(): array
     {
@@ -452,15 +459,7 @@ class ControlGeneralController extends Controller
             ->get(['id', 'nombre', 'tipo'])
             ->map(fn ($p) => ['id' => $p->id, 'nombre' => trim($p->nombre), 'tipo' => $p->tipo]);
 
-        $asesores = Asesor::query()
-            ->where(fn ($q) => $q->whereNull('estado')->orWhere('estado', 'activo'))
-            ->orderBy('nombre')
-            ->get(['id', 'nombre'])
-            ->map(fn ($a) => ['id' => $a->id, 'nombre' => trim($a->nombre), 'tipo' => null]);
-
         return [
-            'asesor_id' => $asesores->values()->all(),
-            'cuadrilla_id' => $personas->values()->all(),
             'tecnico_id' => $personas->values()->all(),
             'contratista_id' => $personas->where('tipo', PersonaCampo::TIPO_CONTRATISTA)->values()->all(),
         ];

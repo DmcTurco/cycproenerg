@@ -13,6 +13,9 @@
     ];
     $tiposDocumento = collect(config('const.tipo_documeto'))->pluck('name', 'id');
     $esPersonalDirecto = $tipo === \App\Models\PersonaCampo::TIPO_PERSONAL_DIRECTO;
+    // Viene de Control General: la solicitud que se quiere asignar.
+    $solicitud = ctype_digit((string) request()->query('solicitud')) ? request()->query('solicitud') : null;
+    $conSolicitud = $solicitud ? ['solicitud' => $solicitud] : [];
 @endphp
 
 @section('content')
@@ -32,10 +35,15 @@
         </div>
 
         <div class="flex flex-1 flex-col p-3 sm:p-4 lg:min-h-0 lg:p-4">
+            @if ($solicitud)
+                <p class="mb-2 shrink-0 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
+                    Elige a quién asignar la solicitud <strong>N° {{ $solicitud }}</strong> con el botón "Asignar solicitudes".
+                </p>
+            @endif
             <div class="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap gap-2">
                     @foreach ($pestanas as $valor => $etiqueta)
-                        <a href="{{ route('employee.technicals.index', ['tipo' => $valor] + ($search ? ['search' => $search] : [])) }}"
+                        <a href="{{ route('employee.technicals.index', ['tipo' => $valor] + ($search ? ['search' => $search] : []) + $conSolicitud) }}"
                             class="rounded-full px-3 py-1.5 text-sm font-medium {{ $tipo === $valor ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">
                             {{ $etiqueta }}
                             <span class="ml-1 opacity-75">({{ $conteos[$valor] ?? 0 }})</span>
@@ -45,11 +53,14 @@
 
                 <form method="GET" action="{{ route('employee.technicals.index') }}" class="flex items-center gap-2">
                     <input type="hidden" name="tipo" value="{{ $tipo }}" />
+                    @if ($solicitud)
+                        <input type="hidden" name="solicitud" value="{{ $solicitud }}" />
+                    @endif
                     <input type="text" name="search" value="{{ $search }}" placeholder="Buscar por nombre, documento o correo"
                         class="w-64 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" />
                     <button type="submit" class="btn-brand px-3 py-1.5 text-sm">Buscar</button>
                     @if ($search)
-                        <a href="{{ route('employee.technicals.index', ['tipo' => $tipo]) }}" class="btn-secondary px-3 py-1.5 text-sm">Limpiar</a>
+                        <a href="{{ route('employee.technicals.index', ['tipo' => $tipo] + $conSolicitud) }}" class="btn-secondary px-3 py-1.5 text-sm">Limpiar</a>
                     @endif
                 </form>
             </div>
@@ -114,7 +125,7 @@
                                 <td class="px-2 py-1.5 text-center">
                                     {{-- Personal no ACTIVO: en vez de entrar a asignar, modal informativo --}}
                                     @can('personal.asignar')
-                                    <a href="{{ route('employee.technicals.requests.index', $persona->id) }}"
+                                    <a href="{{ route('employee.technicals.requests.index', [$persona->id] + ($solicitud ? ['terminos' => [$solicitud]] : [])) }}"
                                         @if ($persona->estaActivo())
                                             class="btn-icon relative" title="Asignar solicitudes"
                                         @else

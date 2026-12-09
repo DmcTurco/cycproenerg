@@ -51,7 +51,7 @@
                             </span>
                         </td>
                         <td class="px-4 py-2 text-center">
-                            <button type="button" class="btn-icon h-7 w-7 text-red-500 hover:bg-red-50" title="Quitar del técnico"
+                            <button type="button" class="btn-icon h-7 w-7 text-red-500 hover:bg-red-50" title="Quitar del {{ $pantalla['rol'] }}"
                                 :disabled="busyRowId === {{ $solicitud->id }}"
                                 @click="deleteOne({{ $solicitud->id }})">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">

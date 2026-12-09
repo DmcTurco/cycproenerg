@@ -1,3 +1,5 @@
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('tecnicoSolicitudes', (config) => ({
         selectedAvailable: [],
@@ -40,19 +42,44 @@ document.addEventListener('alpine:init', () => {
         // Solo se asigna a personal ACTIVO (el servidor también lo valida):
         // si no lo está, se muestra un modal informativo en vez de asignar.
         avisoInactivo() {
-            if (config.tecnicoActivo) return false;
-            const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+            if (config.activo) return false;
             window.Swal?.fire({
                 icon: 'info',
-                title: 'Personal inactivo',
-                html: `<b>${esc(config.tecnicoNombre)}</b> está <b>${esc(config.tecnicoEstado)}</b>, por eso no se le pueden asignar solicitudes.<br><br>Cámbielo a <b>ACTIVO</b> desde la lista de personal para poder asignarle.`,
+                title: 'No está activo',
+                html: `<b>${esc(config.nombre)}</b> está <b>${esc(config.estado)}</b>, por eso no se le pueden asignar solicitudes.<br><br>Cámbielo a <b>ACTIVO</b> desde la lista de ${config.lista} para poder asignarle.`,
                 confirmButtonText: 'Entendido',
             });
             return true;
         },
 
+        // Texto de aviso si en Control General alguna de esas solicitudes
+        // muestra a otra persona; vacío si no se reemplaza a nadie.
+        avisoReemplazo(ids) {
+            const filas = ids
+                .map((id) => config.reemplazos[id])
+                .filter(Boolean)
+                .map((r) => `N° ${esc(r.numero)}: <b>${esc(r.actual)}</b>`);
+            if (!filas.length) return '';
+
+            return `En Control General figura otra persona:<br>${filas.join('<br>')}<br><br>Se cambiará por <b>${esc(config.nombre)}</b>.`;
+        },
+
         async assignOne(id) {
             if (this.avisoInactivo()) return;
+
+            const aviso = this.avisoReemplazo([id]);
+            if (aviso) {
+                const result = await window.Swal.fire({
+                    title: '¿Cambiar el asignado?',
+                    html: aviso,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, cambiar',
+                    cancelButtonText: 'Cancelar',
+                });
+                if (!result.isConfirmed) return;
+            }
+
             this.busyRowId = id;
             try {
                 const response = await fetch(config.assignUrl, {
@@ -77,8 +104,9 @@ document.addEventListener('alpine:init', () => {
             if (this.avisoInactivo()) return;
 
             const result = await window.Swal.fire({
-                title: `¿Asignar ${this.selectedAvailable.length} solicitud(es) al técnico?`,
-                icon: 'question',
+                title: `¿Asignar ${this.selectedAvailable.length} solicitud(es) al ${config.rol}?`,
+                html: this.avisoReemplazo(this.selectedAvailable),
+                icon: this.avisoReemplazo(this.selectedAvailable) ? 'warning' : 'question',
                 showCancelButton: true,
                 confirmButtonText: 'Sí, asignar',
                 cancelButtonText: 'Cancelar',
@@ -106,7 +134,7 @@ document.addEventListener('alpine:init', () => {
 
         async deleteOne(id) {
             const result = await window.Swal.fire({
-                title: '¿Quitar esta solicitud del técnico?',
+                title: `¿Quitar esta solicitud del ${config.rol}?`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Sí, quitar',

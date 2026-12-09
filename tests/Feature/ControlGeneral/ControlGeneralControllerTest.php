@@ -7,6 +7,7 @@ use App\Models\ControlGeneral;
 use App\Models\PersonaCampo;
 use App\Models\Employee;
 use App\Models\Empresa;
+use App\Models\EstadoInterno;
 use App\Models\EstadoPortal;
 use App\Models\Solicitante;
 use App\Models\Solicitud;
@@ -104,17 +105,213 @@ class ControlGeneralControllerTest extends TestCase
             ->assertSee('Total aprobadas');
     }
 
+    private function persona(string $nombre, string $estado = PersonaCampo::ESTADO_ACTIVO): PersonaCampo
+    {
+        return PersonaCampo::create(['nombre' => $nombre, 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => $estado]);
+    }
+
+    public function test_sin_asignacion_la_cuadrilla_tampoco_se_elige_en_control_general(): void
+    {
+        $fredy = $this->persona('FREDY');
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
+        $this->actingAs($this->empleado(['control_general.ver', 'control_general.editar']), 'employee');
+
+        $this->patchJson(route('employee.control-general.update', $cg), ['campos' => ['cuadrilla_id' => $fredy->id]])
+            ->assertStatus(422)
+            ->assertJson(['message' => 'La cuadrilla se asigna desde Técnicos, en Asignar solicitudes.']);
+
+        $this->assertNull($cg->fresh()->cuadrilla_id);
+        $this->assertSame(0, $fredy->solicitudes()->count());
+    }
+
+    public function test_desde_la_cuadrilla_se_llega_a_asignar_solicitudes(): void
+    {
+        $fredy = $this->persona('FREDY');
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
+        $numero = $cg->solicitud->numero_solicitud;
+        $this->actingAs($this->empleado(['control_general.ver', 'control_general.editar', 'personal.ver', 'personal.asignar']), 'employee');
+
+        // Sin asignar: lleva al personal, y de ahí la solicitud ya sale buscada.
+        $this->get(route('employee.control-general.index'))
+            ->assertSee(route('employee.technicals.index', ['solicitud' => $numero]), false)
+            ->assertSee('target="_blank"', false);
+        $this->get(route('employee.technicals.index', ['solicitud' => $numero]))
+            ->assertOk()
+            ->assertSee(route('employee.technicals.requests.index', [$fredy->id, 'terminos' => [$numero]]));
+
+        // Asignada: lleva directo a las solicitudes de esa persona.
+        $fredy->solicitudes()->attach($cg->solicitud_id);
+        $this->get(route('employee.control-general.index'))
+            ->assertSee(route('employee.technicals.requests.index', $fredy->id), false)
+            ->assertSee('Ir a Asignar solicitudes');
+
+        // Sin permiso para asignar no hay enlace.
+        $this->actingAs($this->empleado(['control_general.ver', 'control_general.editar']), 'employee')
+            ->get(route('employee.control-general.index'))
+            ->assertOk()
+            ->assertDontSee('Ir a Asignar solicitudes');
+    }
+
+    public function test_el_asesor_se_asigna_desde_asesores_y_control_general_solo_lo_muestra(): void
+    {
+        $ana = Asesor::create(['company_id' => 1, 'nombre' => 'ANA PEREZ']);
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
+        $numero = $cg->solicitud->numero_solicitud;
+        $this->actingAs($this->empleado(['control_general.ver', 'control_general.editar', 'asesores.ver', 'asesores.editar']), 'employee');
+
+        $this->patchJson(route('employee.control-general.update', $cg), ['campos' => ['asesor_id' => $ana->id]])
+            ->assertStatus(422)
+            ->assertJson(['message' => 'El asesor se asigna desde Asesores, en Asignar solicitudes.']);
+        $this->get(route('employee.control-general.index'))
+            ->assertSee(route('employee.advisers.index', ['solicitud' => $numero]), false);
+        $this->get(route('employee.advisers.index', ['solicitud' => $numero]))
+            ->assertOk()
+            ->assertSee(route('employee.advisers.requests.index', [$ana->id, 'terminos' => [$numero]]));
+
+        $disponibles = fn () => $this->get(route('employee.advisers.requests.index', $ana->id))
+            ->assertOk()
+            ->viewData('solicitudesDisponibles')->pluck('id')->all();
+        $this->assertSame([$cg->solicitud_id], $disponibles());
+
+        $this->postJson(route('employee.advisers.requests.store', $ana->id), ['solicitud_id' => $cg->solicitud_id])->assertOk();
+        $this->assertSame($ana->id, (int) $cg->solicitud->fresh()->asesor_id);
+        $this->assertSame($ana->id, (int) $cg->fresh()->asesor_id);
+        $this->assertNull($cg->fresh()->cuadrilla_id);
+        $this->assertSame(0, EstadoInterno::count());
+        $this->assertSame([], $disponibles());
+        $this->get(route('employee.control-general.index'))->assertSee('title="La solicitud está asignada al asesor ANA PEREZ.', false);
+
+        $this->deleteJson(route('employee.advisers.requests.destroy', [$ana->id, $cg->solicitud_id]))->assertOk();
+        $this->assertNull($cg->solicitud->fresh()->asesor_id);
+        $this->assertNull($cg->fresh()->asesor_id);
+    }
+
+    public function test_a_inactivos_no_se_les_asigna(): void
+    {
+        $tecnico = $this->persona('JUAN', PersonaCampo::ESTADO_INACTIVO);
+        $asesor = Asesor::create(['company_id' => 1, 'nombre' => 'ANA', 'estado' => 'inactivo']);
+        $cg = $this->registro(ControlGeneral::HABILITACION, $this->clb);
+        $this->actingAs($this->empleado(['control_general.editar', 'personal.asignar', 'asesores.ver', 'asesores.editar']), 'employee');
+        $pedido = ['solicitud_id' => $cg->solicitud_id];
+
+        $this->postJson(route('employee.technicals.requests.store', $tecnico->id), $pedido)->assertStatus(422);
+        $this->postJson(route('employee.advisers.requests.store', $asesor->id), $pedido)->assertStatus(422);
+        $this->patchJson(route('employee.control-general.update', $cg), ['campo' => 'tecnico_id', 'valor' => $tecnico->id])->assertStatus(422);
+
+        $this->assertSame(0, $tecnico->solicitudes()->count());
+        $this->assertNull($cg->solicitud->fresh()->asesor_id);
+        $this->assertNull($cg->fresh()->tecnico_id);
+        $this->get(route('employee.advisers.index'))->assertSee('INACTIVO: no se le pueden asignar solicitudes');
+    }
+
+    public function test_la_cuadrilla_de_una_solicitud_asignada_no_se_puede_cambiar(): void
+    {
+        $asignado = PersonaCampo::create(['nombre' => 'FREDY', 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
+        $otro = PersonaCampo::create(['nombre' => 'EMILIO', 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
+        // Fila que ya quedó con otra cuadrilla elegida a mano.
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb, ['cuadrilla_id' => $otro->id]);
+        $asignado->solicitudes()->attach($cg->solicitud_id);
+        $this->actingAs($this->empleado(['control_general.ver', 'control_general.editar']), 'employee');
+
+        $this->get(route('employee.control-general.index'))
+            ->assertOk()
+            ->assertSee('🔒')
+            ->assertSee('La solicitud está asignada a FREDY en Técnicos.')
+            ->assertViewHas('registros', fn ($r) => $r->first()->cuadrillaEfectiva()->nombre === 'FREDY');
+
+        $this->patchJson(route('employee.control-general.update', $cg), ['campo' => 'cuadrilla_id', 'valor' => $otro->id])
+            ->assertStatus(422);
+        $this->patchJson(route('employee.control-general.update', $cg), ['campos' => ['cuadrilla_id' => null]])
+            ->assertStatus(422);
+
+        // El resto del modal se sigue guardando.
+        $this->patchJson(route('employee.control-general.update', $cg), ['campos' => ['observacion' => 'ok']])
+            ->assertOk();
+    }
+
+    public function test_el_asignado_acompana_a_la_solicitud_hasta_habilitadas(): void
+    {
+        $tecnico = $this->persona('FREDY', PersonaCampo::ESTADO_INACTIVO);
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
+        $tecnico->solicitudes()->attach($cg->solicitud_id);
+        $this->actingAs($this->empleado(['control_general.ver', 'control_general.editar']), 'employee');
+
+        $avances = [
+            ['construida', 1, ControlGeneral::TC_CONSTRUIDA],
+            ['resultado_tc', 'Concluida', ControlGeneral::HABILITACION],
+            ['habilitado', 1, ControlGeneral::HABILITADA],
+        ];
+        foreach ($avances as [$campo, $valor, $etapa]) {
+            $this->patchJson(route('employee.control-general.update', $cg), ['campo' => $campo, 'valor' => $valor])
+                ->assertOk()
+                ->assertJson(['etapa' => $etapa]);
+
+            // Inactivo: no está en las listas para elegir, solo puede salir en la fila.
+            $this->get(route('employee.control-general.index', ['etapa' => $etapa]))
+                ->assertOk()
+                ->assertSee('FREDY');
+        }
+    }
+
+    public function test_las_avanzadas_sin_estado_interno_se_pueden_asignar(): void
+    {
+        $tecnico = PersonaCampo::create(['nombre' => 'JUAN TECNICO', 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
+        $construida = $this->registro(ControlGeneral::TC_CONSTRUIDA, $this->clb, [], '05');
+        $habilitacion = $this->registro(ControlGeneral::HABILITACION, $this->clb, [], '07');
+        $this->registro(ControlGeneral::HABILITADA, $this->clb, [], '09');
+        $this->actingAs($this->empleado(['personal.asignar']), 'employee');
+
+        $disponibles = fn (array $filtro = []) => $this->get(route('employee.technicals.requests.index', [$tecnico->id] + $filtro))
+            ->assertOk()
+            ->viewData('solicitudesDisponibles')->pluck('id')->sort()->values()->all();
+        $esperadas = [$construida->solicitud_id, $habilitacion->solicitud_id];
+
+        $this->assertSame($esperadas, $disponibles());
+        $this->assertSame($esperadas, $disponibles(['terminos' => ['pendiente']]));
+
+        $this->postJson(route('employee.technicals.requests.store', $tecnico->id), ['solicitud_id' => $habilitacion->solicitud_id])
+            ->assertOk();
+
+        $this->assertSame(2, (int) EstadoInterno::where('solicitud_id', $habilitacion->solicitud_id)->value('estado_const_id'));
+        $this->assertSame($tecnico->id, (int) $habilitacion->fresh()->cuadrilla_id);
+        $this->assertSame([$construida->solicitud_id], $disponibles());
+    }
+
+    public function test_asignar_y_quitar_en_tecnicos_actualiza_control_general(): void
+    {
+        $otro = PersonaCampo::create(['nombre' => 'OTRO', 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
+        $tecnico = PersonaCampo::create(['nombre' => 'JUAN TECNICO', 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
+        $cg = $this->registro(ControlGeneral::HABILITACION, $this->clb, ['tecnico_id' => $otro->id, 'cuadrilla_id' => $otro->id]);
+        $habilita = $otro->id;
+        EstadoInterno::create(['solicitud_id' => $cg->solicitud_id, 'estado_const_id' => 1]);
+        $this->actingAs($this->empleado(['personal.asignar']), 'employee');
+
+        // Antes de asignar, la pantalla sabe a quién va a reemplazar.
+        $this->get(route('employee.technicals.requests.index', $tecnico->id))
+            ->assertOk()
+            ->assertViewHas('reemplazos', [$cg->solicitud_id => ['numero' => $cg->solicitud->numero_solicitud, 'actual' => 'OTRO']]);
+
+        $this->postJson(route('employee.technicals.requests.store', $tecnico->id), ['solicitud_id' => $cg->solicitud_id])
+            ->assertOk();
+        $this->assertSame($habilita, (int) $cg->fresh()->tecnico_id);
+        $this->assertSame($tecnico->id, (int) $cg->fresh()->cuadrilla_id);
+
+        $this->deleteJson(route('employee.technicals.requests.destroy', [$tecnico->id, $cg->solicitud_id]))
+            ->assertOk();
+        $this->assertSame($habilita, (int) $cg->fresh()->tecnico_id);
+        $this->assertNull($cg->fresh()->cuadrilla_id);
+    }
+
     public function test_guardar_una_celda_y_mover_de_etapa(): void
     {
         $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
-        $ana = Asesor::create(['company_id' => 1, 'nombre' => 'ANA PÉREZ']);
         $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
 
         $this->actingAs($usuaria, 'employee')
-            ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'asesor_id', 'valor' => $ana->id])
+            ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'observacion', 'valor' => 'Visitar'])
             ->assertOk()
             ->assertJson(['movida' => false]);
-        $this->assertSame('ANA PÉREZ', $cg->fresh()->asesor->nombre);
+        $this->assertSame('Visitar', $cg->fresh()->observacion);
 
         $this->actingAs($usuaria, 'employee')
             ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'construida', 'valor' => '1'])
@@ -202,23 +399,21 @@ class ControlGeneralControllerTest extends TestCase
             ->assertDontSee($b->solicitud->numero_solicitud);
     }
 
-    public function test_guardar_asesor_cuadrilla_y_observacion_juntos_desde_el_modal(): void
+    public function test_guardar_contratista_y_observacion_juntos_desde_el_modal(): void
     {
-        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
-        $ana = Asesor::create(['company_id' => 1, 'nombre' => 'ANA PÉREZ']);
-        $cuadrilla = PersonaCampo::create(['nombre' => 'CUADRILLA 1', 'tipo' => PersonaCampo::TIPO_PERSONAL_DIRECTO, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
+        $cg = $this->registro(ControlGeneral::TC_CONSTRUIDA, $this->clb);
+        $contrata = PersonaCampo::create(['nombre' => 'CONTRATA SAC', 'tipo' => PersonaCampo::TIPO_CONTRATISTA, 'estado' => PersonaCampo::ESTADO_ACTIVO]);
         $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
 
         $this->actingAs($usuaria, 'employee')
             ->patchJson(route('employee.control-general.update', $cg), [
-                'campos' => ['asesor_id' => $ana->id, 'cuadrilla_id' => $cuadrilla->id, 'observacion' => 'Pendiente de visita'],
+                'campos' => ['contratista_id' => $contrata->id, 'observacion' => 'Pendiente de visita'],
             ])
             ->assertOk()
             ->assertJson(['movida' => false]);
 
         $cg->refresh();
-        $this->assertSame('ANA PÉREZ', $cg->asesor->nombre);
-        $this->assertSame('CUADRILLA 1', $cg->cuadrilla->nombre);
+        $this->assertSame('CONTRATA SAC', $cg->contratista->nombre);
         $this->assertSame('Pendiente de visita', $cg->observacion);
     }
 
@@ -255,17 +450,17 @@ class ControlGeneralControllerTest extends TestCase
 
     public function test_el_log_guarda_el_nombre_de_quien_se_eligio(): void
     {
-        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
+        $cg = $this->registro(ControlGeneral::HABILITACION, $this->clb);
         $usuaria = $this->empleado(['control_general.ver', 'control_general.editar']);
-        $ana = Asesor::create(['company_id' => 1, 'nombre' => 'ANA PÉREZ']);
+        $luis = $this->persona('LUIS');
 
         $this->actingAs($usuaria, 'employee')
-            ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'asesor_id', 'valor' => $ana->id])
+            ->patchJson(route('employee.control-general.update', $cg), ['campo' => 'tecnico_id', 'valor' => $luis->id])
             ->assertOk();
 
         $log = \App\Models\Auditoria::where('auditable_type', $cg->getMorphClass())->where('auditable_id', $cg->id)->where('accion', 'actualizado')->latest('id')->first();
-        $this->assertSame('ANA PÉREZ', $log->despues['asesor']);
-        $this->assertArrayNotHasKey('asesor_id', $log->despues);
+        $this->assertSame('LUIS', $log->despues['tecnico']);
+        $this->assertArrayNotHasKey('tecnico_id', $log->despues);
     }
 
     public function test_corregir_la_fecha_de_aprobacion_recalcula_los_dias_y_queda_en_la_auditoria(): void

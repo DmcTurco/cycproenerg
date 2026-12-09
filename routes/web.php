@@ -54,6 +54,8 @@ Route::prefix(MyApp::EMPLOYEE_SUBDIR)->middleware(['auth:employee', 'permiso'])-
     // de asignar solicitudes e historial que cuelgan de acá.
     Route::resource('technicals', Employee\PersonaCampoController::class)->only(['index', 'store', 'edit', 'destroy']);
     Route::resource('advisers', Employee\AsesorController::class);
+    Route::delete('advisers/{adviser}/requests/bulk-delete', [Employee\AsesorSolicitudController::class, 'destroyMultiple'])->name('advisers.requests.bulk-delete');
+    Route::resource('advisers.requests', Employee\AsesorSolicitudController::class)->only(['index', 'store', 'destroy']);
     Route::delete('technicals/{tecnico}/requests/bulk-delete', [Employee\SolicitudTecnicoController::class, 'destroyMultiple'])->name('technicals.requests.bulk-delete');
 
     Route::resource('technicals.requests', Employee\SolicitudTecnicoController::class);

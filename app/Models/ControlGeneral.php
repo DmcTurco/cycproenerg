@@ -133,6 +133,52 @@ class ControlGeneral extends Model
     }
 
     /**
+     * Cuadrilla que se muestra: con la solicitud asignada manda la
+     * asignación; sin ella, la elegida en la fila.
+     */
+    public function cuadrillaEfectiva(): ?PersonaCampo
+    {
+        return $this->asignado() ?? $this->cuadrilla;
+    }
+
+    /** Asesor que se muestra: el asignado y, si no hay, el de la fila. */
+    public function asesorEfectivo(): ?Asesor
+    {
+        return $this->solicitud?->asesor ?? $this->asesor;
+    }
+
+    /** Por qué el asesor no se cambia desde Control General. */
+    public function motivoAsesorBloqueado(): string
+    {
+        $asignado = $this->solicitud?->asesor;
+
+        return $asignado
+            ? "La solicitud está asignada al asesor {$asignado->nombre}. Se cambia desde Asesores."
+            : 'El asesor se asigna desde Asesores, en Asignar solicitudes.';
+    }
+
+    /** Por qué la cuadrilla no se cambia desde Control General. */
+    public function motivoCuadrillaBloqueada(): string
+    {
+        $asignado = $this->asignado();
+
+        return $asignado
+            ? "La solicitud está asignada a {$asignado->nombre} en Técnicos. La cuadrilla se cambia desde allí."
+            : 'La cuadrilla se asigna desde Técnicos, en Asignar solicitudes.';
+    }
+
+    public function estaAsignada(): bool
+    {
+        return (bool) $this->asignado();
+    }
+
+    /** La asignación más reciente de la solicitud. */
+    private function asignado(): ?PersonaCampo
+    {
+        return $this->solicitud?->tecnico->sortByDesc('pivot.id')->first();
+    }
+
+    /**
      * En el log se guarda el NOMBRE (no el id) de quién se eligió, para que
      * la auditoría se lea sola aunque después cambie o se borre la persona.
      */

@@ -1,23 +1,26 @@
 @extends('employee.layouts.user_type.auth')
 
 @php($fullBleed = true)
-@php($backUrl = route('employee.technicals.index', ['tipo' => $tecnico->tipo]))
+@php($backUrl = $pantalla['volver'])
 
 @section('content')
     <div
         x-data="tecnicoSolicitudes({
-            assignUrl: '{{ route('employee.technicals.requests.store', $tecnico->id) }}',
-            destroyUrlBase: '{{ route('employee.technicals.requests.index', $tecnico->id) }}',
-            bulkDeleteUrl: '{{ route('employee.technicals.requests.bulk-delete', $tecnico->id) }}',
+            assignUrl: '{{ $pantalla['urlAsignar'] }}',
+            destroyUrlBase: '{{ $pantalla['urlIndex'] }}',
+            bulkDeleteUrl: '{{ $pantalla['urlQuitarVarias'] }}',
             mapsKey: '{{ config('services.google_maps.key') }}',
-            tecnicoActivo: @js($tecnico->estaActivo()),
-            tecnicoNombre: @js($tecnico->nombre),
-            tecnicoEstado: @js($tecnico->estado),
+            rol: @js($pantalla['rol']),
+            lista: @js($pantalla['lista']),
+            activo: @js($pantalla['activo']),
+            nombre: @js($pantalla['nombre']),
+            estado: @js($pantalla['estado']),
+            reemplazos: @js((object) $reemplazos),
         })"
         class="flex flex-1 flex-col overflow-hidden rounded-md bg-white shadow-sm ring-1 ring-gray-200"
     >
         <div class="flex items-center bg-brand-600 px-4 py-2.5 sm:px-6">
-            <h2 class="text-base font-semibold text-white">Asignar Solicitudes — {{ $tecnico->nombre }}</h2>
+            <h2 class="text-base font-semibold text-white">Asignar Solicitudes — {{ $pantalla['nombre'] }}</h2>
         </div>
 
         <div class="flex flex-1 flex-col p-3 sm:p-4 lg:min-h-0 lg:overflow-hidden lg:p-4">
@@ -27,7 +30,7 @@
                     {{-- Un solo buscador: el texto busca por N° / nombre / categoría, y si
                          coincide con un distrito se puede elegir de la lista y queda como
                          recuadro (chip) dentro del mismo campo. La ✕ del chip lo quita. --}}
-                    <form action="{{ route('employee.technicals.requests.index', $tecnico->id) }}" method="GET"
+                    <form action="{{ $pantalla['urlIndex'] }}" method="GET"
                         @submit.prevent="enviar()"
                         x-data="{
                             todos: @js($distritosDisponibles),
@@ -132,7 +135,7 @@
                         </div>
 
                         <button type="submit" class="btn-secondary shrink-0">Buscar</button>
-                        <a href="{{ route('employee.technicals.requests.index', $tecnico->id) }}" class="btn-icon shrink-0 self-center" title="Limpiar filtros">
+                        <a href="{{ $pantalla['urlIndex'] }}" class="btn-icon shrink-0 self-center" title="Limpiar filtros">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                             </svg>

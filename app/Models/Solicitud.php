@@ -102,6 +102,7 @@ class Solicitud extends Model
         // Se excluyen asignaciones eliminadas (soft delete), igual que hace
         // PersonaCampo::solicitudes(), para que ambos lados de la relación coincidan.
         return $this->belongsToMany(PersonaCampo::class, 'solicitud_tecnico', 'solicitud_id', 'tecnico_id')
+            ->withPivot('id')
             ->withTimestamps()
             ->whereNull('solicitud_tecnico.deleted_at');
     }

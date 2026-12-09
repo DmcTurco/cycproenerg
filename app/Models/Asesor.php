@@ -32,4 +32,10 @@ class Asesor extends Model
         'estado',
         'observaciones',
     ];
+
+    /** Sin estado definido cuenta como activo. */
+    public function estaActivo(): bool
+    {
+        return $this->estado !== 'inactivo';
+    }
 }

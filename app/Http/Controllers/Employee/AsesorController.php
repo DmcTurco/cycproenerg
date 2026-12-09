@@ -11,7 +11,7 @@ class AsesorController extends Controller
 {
     public function index()
     {
-        $asesores = Asesor::orderBy('id', 'desc')->paginate(10);
+        $asesores = Asesor::orderBy('id', 'desc')->paginate(10)->appends(request()->query());
 
         return view('employee.pages.asesores.index', compact('asesores'));
     }

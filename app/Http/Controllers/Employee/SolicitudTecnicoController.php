@@ -2,140 +2,37 @@
 
 namespace App\Http\Controllers\Employee;
 
-use App\Helpers\TipoDocumentoHelper;
-use App\Models\Solicitante;
-use App\Models\Solicitud;
 use App\Models\SolicitudTecnico;
 use App\Models\PersonaCampo;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Employee\Concerns\ListaSolicitudesParaAsignar;
 use App\Models\EstadoInterno;
 use App\Models\Historial;
 use App\Models\Auditoria;
+use App\Models\ControlGeneral;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Log;
 
 class SolicitudTecnicoController extends Controller
 {
+    use ListaSolicitudesParaAsignar;
 
-    private function getEstados()
-    {
-        $estados = Config::get('const.tipo_estado');
-        return [
-            'pendiente' => collect($estados)->where('name', 'pendiente')->first()['id'],
-            'reasignado' => collect($estados)->where('name', 'reasignado')->first()['id']
-        ];
-    }
     public function index($tecnicoId, Request $request)
     {
         $tecnico = PersonaCampo::findOrFail($tecnicoId);
-        $estados = $this->getEstados();
-        $estadosCase = TipoDocumentoHelper::buildEstadosCase("ei.estado_const_id");
 
-        // Query base que se reutiliza
-        $baseQuery = DB::table('solicituds as s')
-            ->select([
-                's.*',
-                'ei.estado_const_id',
-                'ep.abreviatura',
-                DB::raw($estadosCase['nombre']),
-                DB::raw($estadosCase['badge']),
-                'sol.numero_documento',
-                'sol.nombre as solicitante_nombre', // Usamos el nombre del solicitante de la tabla solicitantes
-                'u.direccion',
-                'u.departamento',
-                'u.provincia',
-                'u.distrito',
-                'u.ubicacion',
-                'p.categoria_proyecto'
-            ])
-            ->join('estado_internos as ei', 's.id', '=', 'ei.solicitud_id')
-            ->join('estado_portals as ep', 's.estado_portal_id', '=', 'ep.id')
-            ->leftJoin('solicitantes as sol', 's.solicitante_id', '=', 'sol.id')
-            ->leftJoin('ubicacions as u', 's.id', '=', 'u.solicitud_id')
-            ->leftJoin('proyectos as p', 's.id', '=', 'p.solicitud_id');
-
-        // Solicitudes disponibles (con búsqueda)
-        $solicitudesDisponibles = clone $baseQuery;
-        $solicitudesDisponibles->whereIn('ei.estado_const_id', [$estados['pendiente'], $estados['reasignado']]);
-
-        // Búsqueda mejorada
-        // Términos de texto: los chips del buscador (terminos[]) más lo que
-        // venga en "search" (enlaces viejos). Cada término debe coincidir con
-        // algún campo (AND entre términos).
-        $terminos = array_values(array_filter(array_map(
-            fn ($t) => trim((string) $t),
-            (array) $request->input('terminos', [])
-        ), fn ($t) => $t !== ''));
-        $searchWords = array_merge(
-            $terminos,
-            $request->filled('search') ? preg_split('/\s+/', trim($request->search)) : []
-        );
-
-        // El ESTADO se muestra calculado (pendiente/reasignado…), así que un
-        // término que sea un nombre de estado filtra por su id.
-        $estadosPorNombre = collect(Config::get('const.tipo_estado'))
-            ->mapWithKeys(fn ($e) => [mb_strtolower($e['name'], 'UTF-8') => $e['id']]);
-
-        if (!empty($searchWords)) {
-            $solicitudesDisponibles->where(function ($query) use ($searchWords, $estadosPorNombre) {
-                foreach ($searchWords as $word) {
-                    $query->where(function ($subQuery) use ($word, $estadosPorNombre) {
-                        $subQuery->where(function ($innerQuery) use ($word, $estadosPorNombre) {
-                            $estadoId = $estadosPorNombre[mb_strtolower($word, 'UTF-8')] ?? null;
-                            if ($estadoId !== null) {
-                                $innerQuery->orWhere('ei.estado_const_id', $estadoId);
-                            }
-                            $innerQuery->orWhereRaw('LOWER(s.numero_solicitud) LIKE ?', ['%' . mb_strtolower($word, 'UTF-8') . '%'])
-                                ->orWhereRaw('LOWER(u.distrito) LIKE ?', ['%' . mb_strtolower($word, 'UTF-8') . '%'])
-                                ->orWhereRaw('LOWER(p.categoria_proyecto) LIKE ?', ['%' . mb_strtolower($word, 'UTF-8') . '%'])
-                                ->orWhereRaw('LOWER(sol.nombre) LIKE ?', ['%' . mb_strtolower($word, 'UTF-8') . '%'])
-                                ->orWhereRaw('LOWER(u.departamento) LIKE ?', ['%' . mb_strtolower($word, 'UTF-8') . '%'])
-                                ->orWhereRaw('LOWER(u.provincia) LIKE ?', ['%' . mb_strtolower($word, 'UTF-8') . '%']);
-                            // $innerQuery->where('s.numero_solicitud', 'ilike', '%' . $word . '%')
-                            //     ->orWhere('u.distrito', 'ilike', '%' . $word . '%')
-                            //     ->orWhere('p.categoria_proyecto', 'ilike', '%' . $word . '%')
-                            //     ->orWhere('sol.nombre', 'ilike', '%' . $word . '%')
-                            //     ->orWhere('u.departamento', 'ilike', '%' . $word . '%')
-                            //     ->orWhere('u.provincia', 'ilike', '%' . $word . '%');
-                        });
-                    });
-                }
-            });
-        }
-
-        // Lista de distritos para el selector de chips (solo los que tienen
-        // solicitudes disponibles, sin tener en cuenta los filtros actuales).
-        $distritosDisponibles = (clone $baseQuery)
-            ->whereIn('ei.estado_const_id', [$estados['pendiente'], $estados['reasignado']])
-            ->whereNotNull('u.distrito')
-            ->where('u.distrito', '<>', '')
-            ->select('u.distrito')
-            ->distinct()
-            ->orderBy('u.distrito')
-            ->pluck('u.distrito');
-
-        // Filtro por distritos (chips): muestra las de CUALQUIERA de los
-        // distritos elegidos, y se combina con la búsqueda de texto.
-        $distritos = array_values(array_filter((array) $request->input('distritos', []), fn ($d) => trim((string) $d) !== ''));
-        if (!empty($distritos)) {
-            $solicitudesDisponibles->whereIn(
-                DB::raw('UPPER(u.distrito)'),
-                array_map(fn ($d) => mb_strtoupper(trim($d), 'UTF-8'), $distritos)
-            );
-        }
-
-        $solicitudesDisponibles = $solicitudesDisponibles
-            ->orderBy('s.numero_solicitud', 'DESC')
-            ->paginate(10, ['*'], 'disponibles_page')
-            ->appends($request->all());
+        // Por asignar: pendientes o reasignadas y, sin estado interno, las que
+        // siguen en curso en Control General (TC, Habilitación...).
+        $listado = $this->disponibles($request, fn ($q) => $q
+            ->whereIn('ei.estado_const_id', [$this->estadoId('pendiente'), $this->estadoId('reasignado')])
+            ->orWhere(fn ($sinEstado) => $sinEstado
+                ->whereNull('ei.estado_const_id')
+                ->whereExists($this->enCursoEnControlGeneral())));
 
         // Solicitudes asignadas
-        $solicitudesAsignadas = clone $baseQuery;
-        $solicitudesAsignadas = $solicitudesAsignadas
+        $solicitudesAsignadas = $this->consultaSolicitudes()
             ->join('solicitud_tecnico as st', 's.id', '=', 'st.solicitud_id')
             ->where('st.tecnico_id', $tecnicoId)
             ->whereNull('st.deleted_at')
@@ -143,10 +40,42 @@ class SolicitudTecnicoController extends Controller
             ->paginate(10, ['*'], 'asignadas_page')
             ->appends($request->all());
 
-        return view(
-            'employee.pages.solicitudesTecnico.index',
-            compact('tecnico', 'solicitudesAsignadas', 'solicitudesDisponibles', 'distritosDisponibles', 'distritos', 'searchWords')
-        );
+        return view('employee.pages.solicitudesTecnico.index', $listado + [
+            'solicitudesAsignadas' => $solicitudesAsignadas,
+            'reemplazos' => $this->reemplazos($tecnico, $listado['solicitudesDisponibles']->pluck('id')->all()),
+            'pantalla' => [
+                'rol' => 'técnico',
+                'lista' => 'personal',
+                'nombre' => $tecnico->nombre,
+                'activo' => $tecnico->estaActivo(),
+                'estado' => $tecnico->estado,
+                'volver' => route('employee.technicals.index', ['tipo' => $tecnico->tipo]),
+                'urlIndex' => route('employee.technicals.requests.index', $tecnico->id),
+                'urlAsignar' => route('employee.technicals.requests.store', $tecnico->id),
+                'urlQuitarVarias' => route('employee.technicals.requests.bulk-delete', $tecnico->id),
+            ],
+        ]);
+    }
+
+    /**
+     * De las solicitudes por asignar, las que en Control General muestran a
+     * otra persona como cuadrilla (se va a reemplazar):
+     * [solicitud_id => {numero, actual}].
+     */
+    private function reemplazos(PersonaCampo $tecnico, array $solicitudIds): array
+    {
+        return ControlGeneral::with(['cuadrilla', 'solicitud.tecnico'])
+            ->whereIn('solicitud_id', $solicitudIds)
+            ->where('etapa', '<>', ControlGeneral::HABILITADA)
+            ->get()
+            ->mapWithKeys(function (ControlGeneral $cg) use ($tecnico) {
+                $actual = $cg->cuadrillaEfectiva();
+
+                return $actual && $actual->id !== $tecnico->id
+                    ? [$cg->solicitud_id => ['numero' => $cg->solicitud?->numero_solicitud, 'actual' => $actual->nombre]]
+                    : [];
+            })
+            ->all();
     }
 
 
@@ -174,23 +103,33 @@ class SolicitudTecnicoController extends Controller
             $solicitudIds = $request->has('solicitudes') ? $request->solicitudes : [$request->solicitud_id];
 
             foreach ($solicitudIds as $solicitudId) {
-                // Asignar solicitud al técnico
                 $tecnico->solicitudes()->attach($solicitudId);
 
-                EstadoInterno::whereIn('solicitud_id', $solicitudIds)
-                    ->update(['estado_const_id' => 2]);
+                // La app y la pantalla de asignación necesitan el estado interno:
+                // las que ya vinieron avanzadas no lo tienen y se crea acá.
+                if (EstadoInterno::where('solicitud_id', $solicitudId)->exists()) {
+                    EstadoInterno::where('solicitud_id', $solicitudId)->update(['estado_const_id' => 2]);
+                } else {
+                    EstadoInterno::create(['solicitud_id' => $solicitudId, 'estado_const_id' => 2]);
+                }
 
                 Historial::create([
                     'solicitud_id' => $solicitudId,
-                    'tecnico_id' => $tecnicoId,
+                    'tecnico_id' => $tecnico->id,
                     'estado_const_id' => 2, // Estado "asignado"
                     'descripcion' => 'Solicitud asignada al técnico ' . $tecnico->nombre,
-                    'employee_id' => $empleadoID
+                    'employee_id' => $empleadoID,
                 ]);
             }
 
-            // Auditoría: la asignación es un attach + update masivo (no
-            // dispara eventos de modelo), se registra a mano.
+            // En Control General queda como cuadrilla, aunque antes hubiera otra
+            // elegida. Las habilitadas se dejan como historial.
+            ControlGeneral::whereIn('solicitud_id', $solicitudIds)
+                ->where('etapa', '<>', ControlGeneral::HABILITADA)
+                ->update(['cuadrilla_id' => $tecnico->id]);
+
+            // La asignación es un attach + update masivo (no dispara eventos de
+            // modelo), se audita a mano.
             $numeros = $this->numerosSolicitud($solicitudIds);
             Auditoria::registrar(
                 'asignado',
@@ -244,6 +183,8 @@ class SolicitudTecnicoController extends Controller
                 Historial::where('tecnico_id', $tecnicoId)
                     ->where('solicitud_id', $solicitudId)
                     ->delete();
+
+                $this->quitarDeControlGeneral($tecnicoId, [$solicitudId]);
 
                 $tecnico = PersonaCampo::withTrashed()->find($tecnicoId);
                 $numeros = $this->numerosSolicitud([$solicitudId]);
@@ -313,6 +254,8 @@ class SolicitudTecnicoController extends Controller
                 ->whereIn('solicitud_id', $solicitudesAsignadas)
                 ->delete();
 
+            $this->quitarDeControlGeneral($tecnicoId, $solicitudesAsignadas);
+
             $tecnico = PersonaCampo::withTrashed()->find($tecnicoId);
             $numeros = $this->numerosSolicitud($solicitudesAsignadas);
             Auditoria::registrar(
@@ -348,9 +291,12 @@ class SolicitudTecnicoController extends Controller
         }
     }
 
-    /** N° de solicitud (lo que ve el usuario) de una lista de ids. */
-    private function numerosSolicitud(array $ids): array
+    /** Al quitar la asignación, la persona deja de figurar en Control General. */
+    private function quitarDeControlGeneral($tecnicoId, array $solicitudIds): void
     {
-        return DB::table('solicituds')->whereIn('id', $ids)->orderBy('numero_solicitud')->pluck('numero_solicitud')->all();
+        ControlGeneral::whereIn('solicitud_id', $solicitudIds)
+            ->where('cuadrilla_id', $tecnicoId)
+            ->where('etapa', '<>', ControlGeneral::HABILITADA)
+            ->update(['cuadrilla_id' => null]);
     }
 }

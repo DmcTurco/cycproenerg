@@ -62,6 +62,7 @@ return [
         'employee.technicals.*' => 'personal.ver',
 
         // Asesores
+        'employee.advisers.requests.*' => 'asesores.editar',
         'employee.advisers.store' => 'asesores.guardar',
         'employee.advisers.create' => 'asesores.crear',
         'employee.advisers.update' => 'asesores.editar',

@@ -31,9 +31,9 @@
     // Qué campos trae el modal de Asesor/Cuadrilla/Observaciones en cada
     // etapa (coincide con lo que antes se podía editar en la fila).
     $camposModal = match ($etapa) {
-        ControlGeneral::APROBADA => ['asesor_id', 'cuadrilla_id', 'observacion'],
-        ControlGeneral::TC_CONSTRUIDA => ['contratista_id', 'cuadrilla_id', 'observacion'],
-        ControlGeneral::HABILITACION => ['tecnico_id', 'asesor_id', 'cuadrilla_id', 'observacion'],
+        ControlGeneral::APROBADA => ['observacion'],
+        ControlGeneral::TC_CONSTRUIDA => ['contratista_id', 'observacion'],
+        ControlGeneral::HABILITACION => ['tecnico_id', 'observacion'],
         default => ['observacion'],
     };
 
@@ -240,6 +240,7 @@
                 <span>
                     @if ($puedeEditar)
                         Las celdas <span class="rounded bg-amber-100 px-1 text-amber-800">amarillas</span> las llenas tú: se guardan solas al cambiarlas.
+                        La cuadrilla se asigna desde Técnicos y el asesor desde Asesores.
                     @endif
                 </span>
                 <span>Total: <strong>{{ $registros->total() }}</strong></span>
@@ -297,6 +298,7 @@
                                 @case(ControlGeneral::HABILITADA)
                                     <th class="sticky top-0 z-10 bg-white px-2 py-2.5">F. programación</th>
                                     <th class="sticky top-0 z-10 bg-white px-2 py-2.5">Técnico</th>
+                                    <th class="sticky top-0 z-10 bg-white px-2 py-2.5">Cuadrilla</th>
                                     <th class="sticky top-0 z-10 bg-white px-2 py-2.5">F. habilitación</th>
                                     <th class="sticky top-0 z-10 bg-white px-2 py-2.5">¿Habilitado?</th>
                                     @break
@@ -319,6 +321,9 @@
                                 $celular = trim((string) $cliente?->celular);
                                 $codigoEstado = $s?->estadoPortal?->codigo;
                                 $plazo = $cg->controlPlazo($diasLimite, $codigoEstado);
+                                $cuadrilla = $cg->cuadrillaEfectiva();
+                                $asesor = $cg->asesorEfectivo();
+                                $cuadrillaBloqueada = $cg->motivoCuadrillaBloqueada();
                                 $fila = [
                                     'url' => route('employee.control-general.update', $cg),
                                     'etapa' => $cg->etapa,
@@ -328,10 +333,8 @@
                                     'valores' => [
                                         'fecha_aprobacion' => $cg->fecha_aprobacion?->toDateString(),
                                         'construida' => $cg->construida ? '1' : '0',
-                                        'asesor_id' => $cg->asesor_id,
-                                        'asesor' => $cg->asesor?->nombre,
-                                        'cuadrilla_id' => $cg->cuadrilla_id,
-                                        'cuadrilla' => $cg->cuadrilla?->nombre,
+                                        'asesor' => $asesor?->nombre,
+                                        'cuadrilla' => $cuadrilla?->nombre,
                                         'contratista_id' => $cg->contratista_id,
                                         'contratista' => $cg->contratista?->nombre,
                                         'accion' => $cg->accion,
@@ -388,7 +391,7 @@
                                         @include('employee.pages.control-general.partials.celda-select', ['campo' => 'resultado_tc', 'opciones' => ControlGeneral::RESULTADOS_TC, 'vacio' => '—', 'confirmarEn' => ['Concluida'], 'confirmar' => 'Con TC Concluida la solicitud pasa a 3. Habilitación.'])
                                         <td class="whitespace-nowrap px-2 py-1.5 text-gray-600" x-text="formatoFecha(f.fecha_observacion)">{{ $cg->fecha_observacion?->format('d/m/Y') ?? '—' }}</td>
                                         @include('employee.pages.control-general.partials.celda-persona-modal', ['campo' => 'contratista_id'])
-                                        <td x-show="masDatos" class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->asesor?->nombre ?? '—' }}</td>
+                                        <td x-show="masDatos" class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $asesor?->nombre ?? '—' }}</td>
                                         @include('employee.pages.control-general.partials.celda-dato-modal', ['campo' => 'cuadrilla'])
                                         @break
 
@@ -396,16 +399,19 @@
                                         @include('employee.pages.control-general.partials.celda-fecha', ['campo' => 'fecha_programacion'])
                                         @include('employee.pages.control-general.partials.celda-persona-modal', ['campo' => 'tecnico_id'])
                                         @include('employee.pages.control-general.partials.celda-si-no', ['campo' => 'observado'])
-                                        <td class="px-2 py-1.5 {{ $celdaManual }}">
-                                            <div class="flex items-center gap-1.5">
-                                                <span class="max-w-[12rem] flex-1 truncate text-gray-700"
-                                                    :title="(f.asesor || '—') + ' / ' + (f.cuadrilla || '—')"
-                                                    x-text="(f.asesor || '—') + ' / ' + (f.cuadrilla || '—')"></span>
-                                                @if ($editable('asesor_id'))
-                                                    <button type="button" @click="abrirModal()" class="btn-icon shrink-0" title="Seleccionar asesor y cuadrilla">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" /></svg>
-                                                    </button>
+                                        {{-- Asesor arriba, cuadrilla abajo; candado si está asignado. --}}
+                                        <td class="px-2 py-1.5">
+                                            <div class="flex items-center gap-1">
+                                                @if ($cg->solicitud?->asesor)
+                                                    <span class="shrink-0 cursor-help text-[10px]" title="{{ $cg->motivoAsesorBloqueado() }}">🔒</span>
                                                 @endif
+                                                <span class="block max-w-[14rem] truncate text-gray-700" :title="f.asesor" x-text="f.asesor || '—'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                @if ($cg->estaAsignada())
+                                                    <span class="shrink-0 cursor-help text-[10px]" title="{{ $cuadrillaBloqueada }}">🔒</span>
+                                                @endif
+                                                <span class="block max-w-[14rem] truncate text-gray-700" :title="f.cuadrilla" x-text="f.cuadrilla || '—'"></span>
                                             </div>
                                         </td>
                                         @include('employee.pages.control-general.partials.celda-si-no', ['campo' => 'habilitado', 'confirmarEn' => ['1'], 'confirmar' => 'La cuenta pasará a 5. Habilitadas con fecha de hoy.'])
@@ -418,12 +424,13 @@
                                         @include('employee.pages.control-general.partials.celda-select', ['campo' => 'accion', 'opciones' => ControlGeneral::ACCIONES, 'vacio' => 'Quitar (vuelve a Aprobadas)', 'confirmarEn' => [''], 'confirmar' => 'Sin acción, la solicitud vuelve a 1. Aprobadas.'])
                                         <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->fecha_marca?->format('d/m/Y') ?? '—' }}</td>
                                         @include('employee.pages.control-general.partials.celda-select', ['campo' => 'estado_tramite', 'opciones' => ControlGeneral::ESTADOS_TRAMITE, 'vacio' => '—'])
-                                        <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->asesor?->nombre ?? '—' }}</td>
+                                        <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $asesor?->nombre ?? '—' }}</td>
                                         @break
 
                                     @case(ControlGeneral::HABILITADA)
                                         <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->fecha_programacion?->format('d/m/Y') ?? '—' }}</td>
                                         <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cg->tecnico?->nombre ?? '—' }}</td>
+                                        <td class="whitespace-nowrap px-2 py-1.5 text-gray-600">{{ $cuadrilla?->nombre ?? '—' }}</td>
                                         @include('employee.pages.control-general.partials.celda-fecha', ['campo' => 'fecha_habilitacion'])
                                         @include('employee.pages.control-general.partials.celda-si-no', ['campo' => 'habilitado', 'confirmarEn' => ['0'], 'confirmar' => 'La cuenta volverá a 3. Habilitación.'])
                                         @break
@@ -441,6 +448,11 @@
                                             <span x-show="estado === 'ok'" class="text-green-600" title="Guardado">✓</span>
                                             <span x-show="estado === 'error'" class="text-red-600" title="No se guardó">!</span>
                                         </span>
+                                        @if ($editable('observacion'))
+                                            <button type="button" @click="abrirModal()" class="btn-icon" title="Editar">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" /></svg>
+                                            </button>
+                                        @endif
                                         @if ($celular)
                                             <a href="tel:{{ $celular }}" class="btn-icon" title="Llamar {{ $celular }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" /></svg>
