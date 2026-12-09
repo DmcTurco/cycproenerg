@@ -26,6 +26,18 @@
                     Elige a quién asignar la solicitud <strong>N° {{ $solicitud }}</strong> con el botón "Asignar solicitudes".
                 </p>
             @endif
+            <form method="GET" action="{{ route('employee.advisers.index') }}" class="mb-2 flex shrink-0 items-center justify-end gap-2">
+                @if ($solicitud)
+                    <input type="hidden" name="solicitud" value="{{ $solicitud }}" />
+                @endif
+                <input type="text" name="search" value="{{ $search }}" placeholder="Buscar por nombre, documento o correo"
+                    class="w-64 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" />
+                <button type="submit" class="btn-brand px-3 py-1.5 text-sm">Buscar</button>
+                @if ($search !== '')
+                    <a href="{{ route('employee.advisers.index', $solicitud ? ['solicitud' => $solicitud] : []) }}" class="btn-secondary px-3 py-1.5 text-sm">Limpiar</a>
+                @endif
+            </form>
+
             <div class="min-h-0 flex-1 overflow-auto rounded-lg border border-gray-100">
                 <table class="min-w-full divide-y divide-gray-200 text-xs">
                     <thead>
@@ -97,7 +109,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <x-empty-state colspan="6" message="No existen asesores registrados." />
+                            <x-empty-state colspan="6" :message="$search !== '' ? 'Ningún asesor coincide con la búsqueda.' : 'No existen asesores registrados.'" />
                         @endforelse
                     </tbody>
                 </table>

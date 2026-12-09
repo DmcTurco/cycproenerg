@@ -186,6 +186,36 @@ class ControlGeneralControllerTest extends TestCase
         $this->assertNull($cg->fresh()->asesor_id);
     }
 
+    public function test_el_detalle_de_la_solicitud_muestra_asesor_y_tecnico(): void
+    {
+        $fredy = $this->persona('FREDY');
+        $ana = Asesor::create(['company_id' => 1, 'nombre' => 'ANA PEREZ']);
+        $cg = $this->registro(ControlGeneral::APROBADA, $this->clb);
+        $this->actingAs($this->empleado(['clientes.ver']), 'employee');
+        $detalle = fn () => $this->getJson(route('employee.getFullSolicitudDetails', $cg->solicitud_id))->assertOk();
+
+        $detalle()->assertJson(['data' => ['asesor_nombre' => null, 'tecnico_nombre' => null]]);
+
+        $cg->solicitud->update(['asesor_id' => $ana->id]);
+        $fredy->solicitudes()->attach($cg->solicitud_id);
+
+        $detalle()->assertJson(['data' => ['asesor_nombre' => 'ANA PEREZ', 'tecnico_nombre' => 'FREDY']])
+            ->assertJsonMissingPath('data.password');
+    }
+
+    public function test_se_busca_asesores_por_nombre_documento_o_correo(): void
+    {
+        $ana = Asesor::create(['company_id' => 1, 'nombre' => 'ANA PEREZ', 'numero_documento_identificacion' => 45678912, 'email' => 'ana@cyc.com']);
+        Asesor::create(['company_id' => 1, 'nombre' => 'LUIS ROJAS', 'numero_documento_identificacion' => 11111111, 'email' => 'luis@cyc.com']);
+        $this->actingAs($this->empleado(['asesores.ver']), 'employee');
+
+        foreach (['perez', '5678', 'ana@'] as $texto) {
+            $this->get(route('employee.advisers.index', ['search' => $texto]))
+                ->assertOk()
+                ->assertViewHas('asesores', fn ($a) => $a->pluck('id')->all() === [$ana->id]);
+        }
+    }
+
     public function test_a_inactivos_no_se_les_asigna(): void
     {
         $tecnico = $this->persona('JUAN', PersonaCampo::ESTADO_INACTIVO);

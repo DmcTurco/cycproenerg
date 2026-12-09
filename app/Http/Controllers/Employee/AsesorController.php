@@ -9,11 +9,21 @@ use Illuminate\Support\Facades\Validator;
 
 class AsesorController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $asesores = Asesor::orderBy('id', 'desc')->paginate(10)->appends(request()->query());
+        $search = trim((string) $request->query('search'));
 
-        return view('employee.pages.asesores.index', compact('asesores'));
+        $asesores = Asesor::query()
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->whereLike('nombre', "%{$search}%")
+                ->orWhereLike('email', "%{$search}%")
+                // El documento es numérico: se compara como texto.
+                ->orWhereRaw('CAST(numero_documento_identificacion AS CHAR(20)) LIKE ?', ["%{$search}%"])))
+            ->orderBy('id', 'desc')
+            ->paginate(10)
+            ->appends($request->query());
+
+        return view('employee.pages.asesores.index', compact('asesores', 'search'));
     }
 
     public function create()

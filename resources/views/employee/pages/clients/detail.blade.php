@@ -77,6 +77,8 @@
                         :class="activeTab === 'proyecto' ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700'">Proyecto</button>
                     <button type="button" @click="tab('asesor')" class="border-b-2 px-3 py-2 text-sm font-medium"
                         :class="activeTab === 'asesor' ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700'">Asesor</button>
+                    <button type="button" @click="tab('tecnico')" class="border-b-2 px-3 py-2 text-sm font-medium"
+                        :class="activeTab === 'tecnico' ? 'border-brand-600 text-brand-600' : 'border-transparent text-gray-500 hover:text-gray-700'">Técnico</button>
                 </div>
 
                 <div x-show="activeTab === 'solicitud'">
@@ -144,6 +146,18 @@
                         <x-detail-field label="Teléfono" field="asesor_telefono" />
                         <x-detail-field label="Email" field="asesor_email" />
                         <x-detail-field label="Dirección" field="asesor_direccion" />
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'tecnico'">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <x-detail-field label="Nombre (cuadrilla)" field="tecnico_nombre" />
+                        <x-detail-field label="Tipo" field="tecnico_tipo" />
+                        <x-detail-field label="Número Documento" field="tecnico_numero_documento" />
+                        <x-detail-field label="Celular" field="tecnico_celular" />
+                        <x-detail-field label="Email" field="tecnico_email" />
+                        <x-detail-field label="Asignado el" field="tecnico_asignado_el" />
+                        <x-detail-field label="Técnico que habilita" field="tecnico_habilita" />
                     </div>
                 </div>
 

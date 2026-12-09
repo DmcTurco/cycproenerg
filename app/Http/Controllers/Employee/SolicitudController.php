@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Employee;
 
 use App\Http\Controllers\Controller;
+use App\Models\Solicitud;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -10,6 +11,36 @@ use Illuminate\Support\Facades\Log;
 class SolicitudController extends Controller
 {
 
+
+    /**
+     * Asesor y técnico (cuadrilla) de la solicitud, con el mismo criterio de
+     * Control General: lo asignado y, si no hay, lo registrado en su fila.
+     */
+    private function responsables(int $id): array
+    {
+        $solicitud = Solicitud::with(['asesor', 'tecnico', 'controlGeneral.asesor', 'controlGeneral.cuadrilla', 'controlGeneral.tecnico'])->find($id);
+        $cg = $solicitud?->controlGeneral?->setRelation('solicitud', $solicitud);
+
+        $asignado = $solicitud?->tecnico->sortByDesc('pivot.id')->first();
+        $tecnico = $cg ? $cg->cuadrillaEfectiva() : $asignado;
+        $asesor = $cg ? $cg->asesorEfectivo() : $solicitud?->asesor;
+
+        return [
+            'asesor_nombre' => $asesor?->nombre,
+            'asesor_tipo_documento' => $asesor?->tipo_documento,
+            'asesor_numero_documento' => $asesor?->numero_documento_identificacion,
+            'asesor_telefono' => $asesor?->telefono,
+            'asesor_email' => $asesor?->email,
+            'asesor_direccion' => $asesor?->direccion,
+            'tecnico_nombre' => $tecnico?->nombre,
+            'tecnico_tipo' => $tecnico?->tipo,
+            'tecnico_numero_documento' => $tecnico?->numero_documento,
+            'tecnico_celular' => $tecnico?->celular,
+            'tecnico_email' => $tecnico?->email,
+            'tecnico_asignado_el' => $asignado?->pivot->created_at?->format('d/m/Y H:i'),
+            'tecnico_habilita' => $cg?->tecnico?->nombre,
+        ];
+    }
 
     public function getFullSolicitudDetails($id)
     {
@@ -80,15 +111,7 @@ class SolicitudController extends Controller
                     u.departamento,
                     u.provincia,
                     u.distrito,
-                    u.venta_zona_no_gasificada,
-                    
-                    -- Datos del Asesor
-                    a.nombre as asesor_nombre,
-                    a.tipo_documento as asesor_tipo_documento,
-                    a.numero_documento_identificacion as asesor_numero_documento,
-                    a.telefono as asesor_telefono,
-                    a.email as asesor_email,
-                    a.direccion as asesor_direccion
+                    u.venta_zona_no_gasificada
                 FROM solicituds s
                 LEFT JOIN solicitantes sol ON s.solicitante_id = sol.id
                 LEFT JOIN empresas e ON s.empresa_id = e.id
@@ -96,7 +119,6 @@ class SolicitudController extends Controller
                 LEFT JOIN instalacions i ON s.id = i.solicitud_id
                 LEFT JOIN proyectos p ON s.id = p.solicitud_id
                 LEFT JOIN ubicacions u ON s.id = u.solicitud_id
-                LEFT JOIN asesores a ON s.asesor_id = a.id
                 LEFT JOIN estado_portals est ON s.estado_portal_id = est.id
                 WHERE s.id = ?
             ", [$id]);
@@ -146,6 +168,8 @@ class SolicitudController extends Controller
                     }
                 }
             }
+
+            $solicitudData = array_merge($solicitudData, $this->responsables((int) $id));
 
             // Retornar el resultado con los datos limpios
             return response()->json([
