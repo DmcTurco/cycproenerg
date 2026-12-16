@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/cuadrilla.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/asignables.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/enlace.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/lapiz.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/asesores_resto.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/arreglos.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/apilar.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/detalle.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/candado.py\")",
+      "Bash(python \"C:/Users/Turco/AppData/Local/Temp/claude/s/910177135732/scratchpad/detalle_tecnico.py\")",
+      "Bash(grep -n '$s = \\\\|$s=' resources/views/employee/pages/control-general/index.blade.php)",
+      "Bash(\"/c/Program Files/Google/Chrome/Application/chrome.exe\" --headless=new --disable-gpu --allow-file-access-from-files --window-size=1300,950 --virtual-time-budget=4000 --screenshot=\"C:/Users/Turco/AppData/Local/Temp/claude/s/847083212087/scratchpad/lleno.png\" \"file:///C:/Users/Turco/AppData/Local/Temp/claude/s/847083212087/scratchpad/fotos.html\")",
+      "Bash(php -r 'foreach\\([\"upload_max_filesize\",\"post_max_size\",\"max_file_uploads\",\"memory_limit\"] as $k\\) echo $k,\"=\",ini_get\\($k\\),\"\\\\n\";')",
+      "Bash(php --ini)"
+    ]
+  }
+}
