@@ -12,8 +12,6 @@ return new class extends Migration
         Schema::create('solicitud_fotos', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('solicitud_id')->index();
-            $table->string('tipo', 30)->comment('Clave de config/fotos_solicitud.php');
-            $table->string('nombre', 100)->nullable()->comment('Solo para el tipo "otro"');
             $table->string('nombre_original', 255);
             $table->string('ruta', 255);
             $table->string('mime', 120)->nullable();
