@@ -65,6 +65,10 @@ Route::prefix(MyApp::EMPLOYEE_SUBDIR)->middleware(['auth:employee', 'permiso'])-
     Route::get('/solicitudes/{id}/detalle', function ($id) {
         return view('employee.pages.clients.detail', compact('id'));
     })->name('solicitudes.detalle');
+    Route::get('/solicitudes/{solicitud}/fotos', [Employee\FotoSolicitudController::class, 'index'])->name('solicitudes.fotos');
+    Route::post('/solicitudes/{solicitud}/fotos', [Employee\FotoSolicitudController::class, 'subir'])->name('solicitudes.fotos.subir');
+    Route::get('/solicitudes/{solicitud}/fotos/{foto}', [Employee\FotoSolicitudController::class, 'ver'])->name('solicitudes.fotos.ver');
+    Route::delete('/solicitudes/{solicitud}/fotos/{foto}', [Employee\FotoSolicitudController::class, 'eliminar'])->name('solicitudes.fotos.eliminar');
     Route::get('/check-progress/{fileId}', [Employee\ClientController::class, 'checkProgress'])->name('check-progress');
 
     // Control General: Internas · TC · Habilitación (migración del Excel

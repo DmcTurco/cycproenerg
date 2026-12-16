@@ -40,6 +40,11 @@ class Solicitud extends Model
         'fecha_registro_portal' => 'date',
     ];
 
+    public function fotos()
+    {
+        return $this->hasMany(SolicitudFoto::class);
+    }
+
     /**
      * Get the solicitante associated with the Solicitud.
      */

@@ -26,7 +26,7 @@ return [
     'rol_administrador' => 'Administrador',
 
     'modulos' => [
-        'clientes' => ['label' => 'Clientes (solicitudes)', 'acciones' => ['ver' => 'Ver', 'cargar_excel' => 'Cargar Excel del portal']],
+        'clientes' => ['label' => 'Clientes (solicitudes)', 'acciones' => ['ver' => 'Ver', 'cargar_excel' => 'Cargar Excel del portal', 'subir_fotos' => 'Subir y quitar fotos']],
         'personal' => ['label' => 'Personal de campo', 'acciones' => ['ver' => 'Ver', 'crear' => 'Crear', 'editar' => 'Editar', 'eliminar' => 'Eliminar', 'asignar' => 'Asignar solicitudes']],
         'asesores' => ['label' => 'Asesores', 'acciones' => ['ver' => 'Ver', 'crear' => 'Crear', 'editar' => 'Editar', 'eliminar' => 'Eliminar']],
         'control_general' => ['label' => 'Control General (Internas, TC, Habilitación)', 'acciones' => ['ver' => 'Ver', 'editar' => 'Editar', 'parametros' => 'Parámetros']],
@@ -48,6 +48,9 @@ return [
         'employee.client.excel' => 'clientes.cargar_excel',
         'employee.change' => 'clientes.cargar_excel',
         'employee.check-progress' => 'clientes.cargar_excel',
+        'employee.solicitudes.fotos.subir' => 'clientes.subir_fotos',
+        'employee.solicitudes.fotos.eliminar' => 'clientes.subir_fotos',
+        'employee.solicitudes.fotos*' => 'clientes.ver',
         'employee.client.*' => 'clientes.ver',
         'employee.getFullSolicitudDetails' => 'clientes.ver',
         'employee.solicitudes.detalle' => 'clientes.ver',
